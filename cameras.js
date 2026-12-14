@@ -1,13 +1,13 @@
-import {addGear} from './gear.js?v=3'
-import {Geometry} from './engine.js?v=3'
-import {opticalGlass,display,label,engraving,symbol,paint} from './finish.js?v=3'
+import {addGear} from './gear.js?v=4'
+import {Geometry} from './engine.js?v=4'
+import {opticalGlass,display,pocketImage,label,engraving,symbol,paint} from './finish.js?v=4'
 
 export const pose=[
-  {extent:100,focal:337,angle:[-29,7,-15],image:'summit',scene:'alps',thumb:[-24,6,-8]},
-  {extent:168,focal:510,angle:[-23,3,-13],image:'alps',scene:'alps',thumb:[-19,4,-7]},
-  {extent:82,focal:238,angle:[-23,12,-10],image:'ocean',scene:'ocean',thumb:[-15,8,-4]},
-  {extent:145,focal:510,angle:[-25,4,-14],image:'alps',scene:'alps',thumb:[-19,4,-6]},
-  {extent:82,focal:232,angle:[-24,12,-11],image:'ocean',scene:'ocean',thumb:[-15,8,-4]}
+  {extent:100,focal:337,angle:[-29,7,-15],image:'drift',scene:'deep',thumb:[-24,6,-8]},
+  {extent:168,focal:510,angle:[-23,3,-13],image:'lights',scene:'polar',thumb:[-19,4,-7]},
+  {extent:82,focal:238,angle:[-23,12,-10],image:'drift',scene:'deep',thumb:[-15,8,-4]},
+  {extent:145,focal:510,angle:[-25,4,-14],image:'lights',scene:'polar',thumb:[-19,4,-6]},
+  {extent:82,focal:232,angle:[-24,12,-11],image:'drift',scene:'deep',thumb:[-15,8,-4]}
 ]
 export function makeModel(index,img){
  const g=new Geometry(),P=pose[index]
@@ -33,9 +33,12 @@ export function makeModel(index,img){
  const carbon=m(0x33353a,.52,10,4),grill=m(0x313238,.22,5,5),optic=m(0x0a0c17,1,1,2,opticalGlass())
  const ui=(ratio,mode,q)=>m(0x080a10,.34,1,1,display(img,ratio,mode,q))
  function screen(x,y,z,w,h,r,mode,quality){
-    const face=ui(w/h,mode,quality)
-    g.displays.push({face,img,ratio:w/h,mode,quality,original:g.materials[face].tex})
+    const rotor=index===3&&mode==='pocket'
+    const face=rotor?m(0x080a10,.34,1,1,pocketImage(img,quality)):ui(w/h,mode,quality)
+    g.displays.push({face,img,ratio:w/h,mode,quality,original:g.materials[face].tex,rotor})
+    const start=g.v.length
     box(x,y,z,w,h,.11,r,.035,gloss,14,2,face)
+    if(rotor)g.rotor={start,end:g.v.length,x,y}
  }
  function socket(y,light=false){
     bottom(y,()=>{

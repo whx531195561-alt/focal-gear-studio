@@ -45,6 +45,15 @@ export class Geometry {
     }
     this.version++
   }
+  // Projected pointer angle on a plane through the rotating LCD hinge.
+  panelPoint(view,u,v,z=16){
+    const a=view.elements,d=this.focal
+    const x=a[2]*d,y=a[6]*d,k=a[10]*d
+    const dz=a[8]*u+a[9]*v-k
+    if(Math.abs(dz)<.12*d)return null
+    const t=(z-k)/dz
+    return [x+t*(a[0]*u+a[1]*v-x),y+t*(a[4]*u+a[5]*v-y)-1]
+  }
   // Ray in body coordinates. Test even the shell so a hidden button cannot fire.
   pick(view,u,v){
     const a=view.elements, d=this.focal

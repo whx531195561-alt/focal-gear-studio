@@ -71,6 +71,18 @@ export function opticalGlass(){
     radial(c,136,149,130,[[0,'#45617e45'],[1,'#1a346300']])
   })
 }
+// The rotating Pocket panel samples the same level image throughout a turn.
+export function pocketImage(img,label,{factor=1,dim=false,review=false}={}){
+ return paint(700,700,(k,w,h)=>{
+   const ratio=Math.max(w/img.width,h/img.height)*factor
+   k.drawImage(img,(w-img.width*ratio)*.5,(h-img.height*ratio)*.5,img.width*ratio,img.height*ratio)
+   if(dim){k.fillStyle='#02091464';k.fillRect(0,0,w,h)}
+   const y=.672*h
+   rect(k,.398*w,y-22,.204*w,44,21,'#071019ad')
+   disc(k,.43*w,y,7,review?'#fcdb49':'#ff4d35')
+   type(k,review?'PLAY':label,.518*w,y+1,25,'white',550)
+ })
+}
 export function display(img,ratio,mode='normal',quality='8K·50',{portrait=false,factor=1,dim=false,review=false}={}){
   if(portrait){
     const src=display(img,1/ratio,mode,quality,{factor,dim,review})
@@ -111,8 +123,8 @@ export function display(img,ratio,mode='normal',quality='8K·50',{portrait=false
       type(c,'PLAY',3.6*d,1.63*d,d*.9)
       return
     }
-    const s=Math.max(w/img.width,h/img.height)*(mode==='pocket'?1.35:1)*factor
-    const x=(w-s*img.width)*(mode==='pocket'?.95:mode==='wave'?.92:.5),y=(h-s*img.height)*.47
+    const s=Math.max(w/img.width,h/img.height)*(mode==='pocket'?1.11:1)*factor
+    const x=(w-s*img.width)*.5,y=(h-s*img.height)*.47
     c.drawImage(img,x,y,s*img.width,s*img.height)
     if(dim){c.fillStyle='rgba(9,21,38,.39)';c.fillRect(0,0,w,h)}
     const G=c.createLinearGradient(0,0,0,h)

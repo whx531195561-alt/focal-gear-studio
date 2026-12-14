@@ -1,6 +1,6 @@
 # FOCAL · 影像器材 3D 展厅
 
-[进入展厅](https://whx531195561-alt.github.io/focal-gear-studio/) · [配件工坊](https://whx531195561-alt.github.io/focal-gear-studio/?view=kit) · [深海水母](https://whx531195561-alt.github.io/focal-gear-studio/?view=deep) · [草地飞奔](https://whx531195561-alt.github.io/focal-gear-studio/?view=chase)
+[进入展厅](https://whx531195561-alt.github.io/focal-gear-studio/) · [配件工坊](https://whx531195561-alt.github.io/focal-gear-studio/?view=kit) · [深海水母](https://whx531195561-alt.github.io/focal-gear-studio/?view=deep) · [极光之夜](https://whx531195561-alt.github.io/focal-gear-studio/?view=polar) · [小行星](https://whx531195561-alt.github.io/focal-gear-studio/?view=planet) · [Pocket 转屏](https://whx531195561-alt.github.io/focal-gear-studio/?camera=pocket&view=kit)
 
 先从影石 Insta360 X6 开始。点一下屏幕侧的鱼眼镜片，看看镜片怎样旋出。拖动滑杆可以让它停在半途，再绕到背面看看另一枚镜片。
 
@@ -18,26 +18,33 @@
 
 「一键展开」演示组合状态。装脚架时会自动连接需要的快拆底座。拆卸 Ace Pro 2 保护镜时会先移开防风罩。切换机型后，本次浏览中各自的设置会保留。「全部复位」还原当前机型并清除其小屏回放。
 
-## 模拟取景
+## 动态取景
 
-- 从导航或配件工坊进入取景器，也能直接点 X6 的触控屏。点击机身快门键可直接抓拍一帧。
-- 两段实拍都能暂停、拖动时间轴和切换 1×、0.5×、0.25× 播放速度。主体跟随使用这两段素材预先采样的位置数据。放大后拖动画面可以自行构图。
-- 按白色快门拍照，点照片缩略图回看或另存 JPEG。辅助线、跟随框和操作界面不会出现在照片中。退出取景器后，机身小屏可回放该机型最近一次抓拍。抓拍保存在当前页面内，刷新前请下载要保留的照片。
-- 在 X6 中选择雪峰全景，再切换「小行星」可旋转星球。打开「机型对比」能选择两台相机并查阅厂商参数。
+进入「模拟取景」，选择深海水母或极光之夜。画面会一直流动，拖动调整方向，用双指、滚轮或加减键变焦，双击画面复位。右上角可换画幅或打开辅助线。
 
-## 运行与实现
+| 机型 | 可以尝试的构图 |
+|---|---|
+| 影石 X6 | 从金色水母转向身后，或打开自动环游。用小行星把极光围成一圈，用全景展开选取画面中心。 |
+| 影石 Luna Ultra | 20 mm 看水母群，60 mm 拍伞体和触须。点「跟拍主体」追随金色水母。 |
+| 影石 Ace Pro 2 | 对比超广角、线性和窄角的取景范围与边缘透视。 |
+| 大疆 Osmo Pocket 4 | 拖动云台，锁定俯仰或切换 2× 特写。点击画幅在横竖屏间切换，机身屏幕也会跟随。 |
+| 大疆 Osmo Action 6 | 从方形构图开始，试试改变画幅和光圈，观察固定快门与感光度下的模拟明暗变化。 |
 
-项目是静态站点，无需构建。GitHub Pages 发布目录为 main 分支根目录。本地预览可在项目根目录运行 `python3 -m http.server 8080`，再打开 <http://localhost:8080/>。多文件版本通过 HTTP 加载 ES 模块。地址参数 `view=kit`、`view=deep`、`view=chase` 可直接进入对应体验。
+按白色快门抓拍当前一刻，点缩略图回看，再保存 JPEG。普通照片的长边为 2560 像素，X6 展开的全景为 4096 × 2048，含 GPano 标记。资源不足时会使用当前预览尺寸。方向刻度和操作按钮都不会出现在成片里。退出取景器后，机身小屏会显示该机最近一次抓拍。刷新页面会清空回放。
 
-- `engine.js` 处理实时投影、部件变换和表面命中检测。`lib/optics.wasm` 负责光栅化，`lib/optics.js` 提供兼容实现。
-- `cameras.js`、`gear.js` 与 `finish.js` 定义机身、配件、材质及屏幕。`kit.js` 描述每台机型的关节和组合逻辑。
-- `catalog.js` 包含机型资料及官方参数链接。`modes.js` 提供机型对比、实拍取景、全景投影与快门回放。
-- 使用 [Three.js](lib/three.LICENSE.txt) 的数学模块与 [Inter](lib/inter.LICENSE.txt) 字体，许可文件随站点分发。
+## 实现和运行
+
+站点由 GitHub Pages 直接发布 main 分支根目录。多文件版需要 HTTP 服务。在项目根目录运行 `python3 -m http.server 8080` 即可访问 <http://localhost:8080/>。链接可组合 `camera=x6|luna|ace|pocket|action` 与 `view=kit|deep|polar|live`。X6 另支持 `view=planet` 和 `view=panorama`。
+
+- `engine.js`、`lib/optics.wasm` 和 `lib/optics.js` 负责投影、光栅化及部件拾取。机身模型、材质和配件动作在 `cameras.js`、`finish.js`、`kit.js` 与 `gear.js` 中定义。
+- `world.js` 统一计算球面场景、漂浮颗粒、鱼群和水母的视角。`water.js` 在 WebGL 2 可用时绘制环境，其他设备用 `lib/sky.wasm`。用 Zig 0.13 运行 `sh render/build.sh` 可以重新编译后者。
+- `modes.js` 管理取景、抓拍、回放和机型对比。仅在进入取景后加载相应场景。切换场景、回看照片、离开取景器或切走标签页时暂停不需要的动画。
+- `catalog.js` 含各款相机的资料和官方参数页链接。
 
 ## 素材署名
 
-- **深海水母**来自 NOAA Office of Ocean Exploration and Research 的 [Jellyfish – Deepwater Exploration of the Marianas expedition – April 24, 2016](https://commons.wikimedia.org/wiki/File:Jellyfish_-_Deepwater_Exploration_of_the_Marianas_expedition_-_April_24,_2016.webm)。原片为公有领域作品。`media/deep.mp4` 与 `media/deep.webp` 是选段及静帧，经过裁切、静音、色彩调整与转码。
-- **草地飞奔**来自 Supreme Chungus 的 [Slow motion of running greyhound](https://commons.wikimedia.org/wiki/File:Slow_motion_of_running_greyhound.webm)，采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 许可。`media/chase.mp4`、`media/chase.webp` 和相应抓拍画面经过选段、静音、裁切或缩放、转码，沿用 CC BY-SA 4.0。对外分享该段影像或截图时请保留作者、来源、改动说明和相同许可。
-- 雪山、海浪等静态画面为创意场景。两段动态影像来自上述来源，均用于模拟构图。它们不能代表展出相机的实拍效果。
+水母、海底光束、极光与湖面为本项目制作的动画场景。金色和蓝色水母按三维曲面、体积发光及连续运动生成，主体动画为 30 帧/秒，每 120 帧循环。位置与视角在浏览器实时计算。极光、流星和波纹也随时间变化。可使用 `sh render/bake.sh` 在临时目录重新生成场景素材，需要 g++、OpenMP、FFmpeg、ImageMagick 和安装了 NumPy、Pillow、SciPy 的 Python 环境。静态部署无需执行此步骤。
 
-FOCAL 是独立制作的交互展示，与影石、大疆及素材作者无官方关联。部件造型、角度、运动顺序及曝光效果均作了模拟和简化。演示中的选配件不代表包装清单。实际操作请参照厂商说明。
+数学库采用 [Three.js](lib/three.LICENSE.txt)，英文字体采用 [Inter](lib/inter.LICENSE.txt)。许可文件随站点分发。
+
+FOCAL 为独立交互展示，与影石及大疆无官方关联。模型、配件、视角、跟拍和曝光均为模拟。场景画面不代表任何机型的实拍效果。演示中的选配件不代表包装清单。实际操作请参照厂商说明。

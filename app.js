@@ -1,9 +1,9 @@
-import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=3'
-import {updateGear} from './gear.js?v=3'
-import {lineup} from './catalog.js?v=3'
-import {pose,makeModel} from './cameras.js?v=3'
-import {Studio,rotation,project} from './engine.js?v=3'
-import {setupModes} from './modes.js?v=3'
+import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=4'
+import {updateGear} from './gear.js?v=4'
+import {lineup} from './catalog.js?v=4'
+import {pose,makeModel} from './cameras.js?v=4'
+import {Studio,rotation,project} from './engine.js?v=4'
+import {setupModes} from './modes.js?v=4'
 
 const $=id=>document.getElementById(id)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -15,7 +15,7 @@ const ctx=canvas.getContext('2d',{alpha:true})
 const studio=Studio.create().catch(()=>null)
 let current=0,feature=-1,indexToken=0,model=null,renderer=null,spinning=false,active=false,usingPoster=true,needsRestore=false
 let yaw=-29,pitch=7,roll=-15,mag=1,center=[0,0,0],target,request,last=0,stillTimer,velocity=0,span=0
-let tapping=false,hitStart=null,frameSize=610
+let tapping=false,hitStart=null,frameSize=518,turn=null,panelStart=null
 let pointers=new Map(),pinch=0,moved=0,prevAt=0
 let sound=null,soundOn=false,noiseNode,noiseGain,infoTimer
 const pictures=new Map()
@@ -60,6 +60,13 @@ function updateTravel(dt){
  if(!dirty)return false
  for(const key of Object.keys(settings)){
    const change=settings[key]-motion[key]
+   if(key==='screen'&&current===3&&turn&&!reduced.matches){
+     const t=clamp((performance.now()-turn.start)/turn.duration,0,1)
+     motion.screen=turn.from+(turn.to-turn.from)*t*t*(3-2*t)
+     if(t<1)more=true
+     else turn=null
+     continue
+   }
    if(reduced.matches||Math.abs(change)<.0015)motion[key]=settings[key]
    else {
      const delta=dt*1.97
@@ -96,7 +103,13 @@ function refreshPanel(){
  $('unfold').querySelector('span').textContent=wide?'一键收回':'一键展开'
  setPressed($('unfold'),wide)
 }
+function movePanel(v,snap){
+ if(current!==3)return
+ if(snap||reduced.matches||Math.abs(v-motion.screen)<.0005){turn=null;motion.screen=v;return}
+ turn={from:motion.screen,to:v,start:performance.now(),duration:300+305*Math.abs(v-motion.screen)}
+}
 function setCurrent(p,value,{snap=false,face=true}={}){
+ if(p.id==='screen')movePanel(value,snap)
  if(['filter','zoom','iris'].includes(p.id))clearPreview()
  selected=remembers[current]=p
  allView=false
@@ -104,7 +117,7 @@ function setCurrent(p,value,{snap=false,face=true}={}){
  setPart(settings,p.id,value)
  if(!snap&&p.id==='guard'&&settings.wind&&!priorWind)message('防风罩已同步滑出，为保护镜留出空间')
  if(!snap&&p.id==='tripod'&&settings.mount&&!priorMount)message('快拆底座已同步装上')
- if(snap)Object.assign(motion,settings)
+ if(snap)for(const key of Object.keys(settings))if(!turn||key!=="screen")motion[key]=settings[key]
  dirty=true
  refreshPanel()
  if(face)orient(p.id)
@@ -158,6 +171,7 @@ function configureAll(show){
  clickSound()
  clearPreview()
  Object.assign(settings,show?opened(current):makeDefault(current))
+ movePanel(settings.screen,false)
  allView=true;dirty=true
  refreshPanel();orient('all')
 }
@@ -169,7 +183,7 @@ $('kitFinder').onclick=()=>$('try').click()
 $('unfold').onclick=()=>configureAll($('unfold').getAttribute('aria-pressed')!=='true')
 $('travel').oninput=e=>{
  const v=+e.target.value/100
- const fit=['screen','pole','tripod','grip','mount','iris'].includes(selected.id)
+ const fit=(current!==3&&selected.id==='screen')||['pole','tripod','grip','mount','iris'].includes(selected.id)
  setCurrent(selected,v,{snap:true,face:fit})
 }
 $('travel').onchange=()=>clickSound()
@@ -202,7 +216,7 @@ function clickSound(shutter=false){
 }
 function updateSound(){
  if(!sound)return
- noiseGain.frequency.setTargetAtTime(pose[current].scene==='ocean'?560:260,sound.currentTime,.6)
+ noiseGain.frequency.setTargetAtTime(pose[current].scene==='deep'?560:260,sound.currentTime,.6)
 }
 $('audio').onclick=async()=>{
  try{
@@ -249,6 +263,7 @@ function centerView(which){
  return {yaw:nearest,pitch:x,roll:z,center:f?f[4]:[0,0,0],mag:f?f[6]:1}
 }
 function tween(t){
+ t.yaw+=360*Math.round((yaw-t.yaw)/360)
  velocity=0;target=t
  if(reduced.matches)apply(t)
  ask()
@@ -313,12 +328,13 @@ function display(still=false){
  const ss=still?Math.min(2.4,(renderer.portable?1060:1440)/Math.max(w,h)):Math.min(1.42,(renderer.portable?410:frameSize)/Math.max(w,h))
  const W=Math.max(1,Math.round(w*ss)),H=Math.max(1,Math.round(h*ss))
  if(!span)return
+ viewer.classList.toggle('rendering',!still)
  const start=performance.now()
  renderer.draw(model,ctx,W,H,scale*ss,m,cx,cy,still)
  if(!still&&!renderer.portable){
     const elapsed=performance.now()-start
-    if(elapsed>34)frameSize=Math.max(425,frameSize-24)
-    else if(elapsed<17)frameSize=Math.min(795,frameSize+14)
+    if(elapsed>16)frameSize=Math.max(405,frameSize-32)
+    else if(elapsed<9.6&&!turn&&!active)frameSize=Math.min(764,frameSize+12)
  }
  canvas.style.width=w+'px';canvas.style.height=h+'px'
  if(usingPoster){viewer.classList.add('live');usingPoster=false}
@@ -374,11 +390,11 @@ function reveal(node){
 function showCamera(which,first=false){
  const id=++indexToken
  hideHint();held=null;tapping='';pointers.clear();active=false;viewer.classList.remove('drag')
- settings=configurations[which];motion={...settings};dirty=true;allView=false
+ turn=null;panelStart=null;settings=configurations[which];motion={...settings};dirty=true;allView=false
  if(!first)clickSound()
  spin(false);velocity=0;feature=-1;current=which
  const p=lineup[which],P=pose[which],item=$('lineup').children[which]
- gallery.classList.remove('inspect','zoomed');gallery.classList.toggle('wave',P.scene==='ocean')
+ gallery.classList.remove('inspect','zoomed');gallery.dataset.camera=which
  $('detail').hidden=true;$('overview').hidden=working
  $('kind').innerHTML=p.maker+'<em>/</em>'+p.category
  $('title').innerHTML=p.title.map(a=>'<span>'+a+'</span>').join(' ')
@@ -387,8 +403,8 @@ function showCamera(which,first=false){
 
  viewer.ariaLabel=p.brand+' '+p.name+'，方向键旋转，加减键缩放，按 0 复位'
  usingPoster=true;model=null;needsRestore=false;$('spin').disabled=false
- viewer.classList.remove('live');rig.classList.toggle('horizontal',which===2||which===4)
- poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp'
+ viewer.classList.remove('live','rendering');rig.classList.toggle('horizontal',which===2||which===4)
+ poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp?v=4'
  if(working){
    selected=remembers[which]||kits[which][0]
    buildPanel()
@@ -416,7 +432,7 @@ function showCamera(which,first=false){
 $('lineup').replaceChildren(...lineup.map((p,i)=>{
  const b=document.createElement('button');b.className='cam'
  b.ariaLabel=p.brand+' '+p.name
- b.innerHTML='<img src="media/cam-'+i+'.webp" alt=""><div><small>'+p.brand+'</small><strong>'+(i>=3?'<span class="prefix">Osmo </span>'+p.name.slice(5):p.name)+'</strong></div>'
+ b.innerHTML='<img src="media/cam-'+i+'.webp?v=4" alt=""><div><small>'+p.brand+'</small><strong>'+(i>=3?'<span class="prefix">Osmo </span>'+p.name.slice(5):p.name)+'</strong></div>'
  b.onclick=()=>showCamera(i)
  return b
 }))
@@ -426,6 +442,12 @@ $('spin').onclick=()=>{clickSound();spin(!spinning)}
 $('home').onclick=()=>{exitBench(false);showCamera(0)};$('exhibit').onclick=()=>working?exitBench():feature>=0?detail(-1):reset()
 const distance=()=>{const [a,b]=Array.from(pointers.values());return Math.hypot(a.x-b.x,a.y-b.y)}
 // Hit test the actual moving mesh, with the same camera, zoom and pivot as the renderer.
+function panelPoint(e){
+ const rect=$('floating').getBoundingClientRect(),P=pose[current]
+ const scale=span/P.extent*mag,m=rotation(yaw,pitch,roll)
+ const [cx,cy]=project(m,center,P.focal)
+ return model.panelPoint(m,(e.clientX-rect.left-rect.width/2)/scale+cx,(rect.top+rect.height/2-e.clientY)/scale+cy,19.27+1.06*motion.screen+1.95*Math.sin(Math.PI*motion.screen))
+}
 function partAt(e){
  if(!span||!model||e.target.closest('button'))return ''
  const rect=$('floating').getBoundingClientRect(),P=pose[current]
@@ -437,7 +459,7 @@ function hideHint(){
  viewer.classList.remove('overScreen');$('pickLabel').hidden=true
 }
 function hint(e){
- if(spinning||target||active||e.target.closest('button'))return hideHint()
+ if(spinning||target||turn||active||e.target.closest('button'))return hideHint()
  const id=partAt(e)
  if(!id)return hideHint()
  const p=pieceFor(id,current)
@@ -456,7 +478,13 @@ viewer.onpointerdown=e=>{
  if(e.button!==0||e.target.closest('button')||needsRestore)return
  hideHint()
  tapping=pointers.size?'':partAt(e)
- held=working&&tapping?pieceFor(tapping,current):null
+ held=(working||current===3&&tapping==='screen')&&tapping?pieceFor(tapping,current):null
+ panelStart=null
+ if(held?.id==='screen'&&current===3){
+   const xy=panelPoint(e)
+   panelStart=xy&&Math.hypot(...xy)>5?xy:null
+   if(turn){settings.screen=motion.screen;turn=null;refreshPanel()}
+ }
  dragOrigin=held?{...settings}:null
  hitStart=[e.clientX,e.clientY]
  if(spinning)spin(false)
@@ -483,7 +511,22 @@ viewer.onpointermove=e=>{
  }else if(held){
    // Both axes of the gimbal respond to a drag on its head or joystick.
    const id=held.id,range=Math.max(72,span*.4)
-   if(id==='pan'||id==='tilt'||from==='stick'){
+   if(id==='screen'&&current===3){
+     const at=panelPoint(e),a=panelStart
+     // Integrate around the hinge. Near its centre use a straight swipe instead.
+     let value=settings.screen
+     if(a&&at){
+       if(Math.hypot(...at)>3){
+         const angle=Math.atan2(a[1]*at[0]-a[0]*at[1],a[0]*at[0]+a[1]*at[1])
+         if(Math.abs(angle)<1.67)value+=angle*2/Math.PI
+         panelStart=at
+       }
+     }else{
+       dragOrigin.axis??=Math.abs(tx)>Math.abs(ty)?0:1
+       value=dragOrigin.screen+(dragOrigin.axis?ty:tx)/(range*.74)
+     }
+     setCurrent(held,value,{snap:true,face:false})
+   }else if(id==='pan'||id==='tilt'||from==='stick'){
      setPart(settings,'tilt',dragOrigin.tilt-ty/range)
      setPart(settings,'pan',dragOrigin.pan+tx/range)
      held=pieceFor(Math.abs(tx)>Math.abs(ty)?'pan':'tilt',current)
@@ -514,7 +557,9 @@ function up(e){
  }
  if(piece&&moved){
    clickSound()
-   if(['pole','tripod','grip','screen','battery','mount'].includes(piece.id))orient(piece.id)
+   if(piece.id==='screen'&&current===3){
+     if(settings.screen<.085||settings.screen>.915)setCurrent(piece,Math.round(settings.screen),{face:false})
+   }else if(['pole','tripod','grip','screen','battery','mount'].includes(piece.id))orient(piece.id)
  }
  if(reduced.matches||performance.now()-prevAt>95||moved<8||feature>=0||working)velocity=0
  ask()
@@ -553,10 +598,18 @@ if(!reduced.matches&&matchMedia('(pointer:fine)').matches)gallery.addEventListen
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden){if(spinning||target||dirty)ask();if(soundOn)sound?.resume()}else sound?.suspend()
 })
-showCamera(0,true)
-const openFinder=setupModes({getIndex:()=>current,getGear:()=>settings,onPhoto:previewShot,photo,clickSound,icon,onClose:()=>{if(spinning||target||dirty)ask();else settle()}})
+const params=new URLSearchParams(location.search)
+showCamera(Math.max(0,['x6','luna','ace','pocket','action'].indexOf(params.get('camera'))),true)
+const openFinder=setupModes({getIndex:()=>current,getGear:()=>settings,onPhoto:previewShot,
+ onAdjust:(key,val)=>{
+   if(!(key in settings))return
+   if(key==='screen')movePanel(val,false)
+   settings[key]=val
+   dirty=true
+   refreshPanel()
+ },photo,clickSound,icon,onClose:()=>{if(spinning||target||dirty)ask();else settle()}})
 
 // Shared entry links stay optional. The default landing page is the X6 showroom.
-const entry=new URLSearchParams(location.search).get('view')
+const entry=params.get('view')
 if(entry==='kit')showBench()
-else if(entry==='deep'||entry==='chase')openFinder(false,entry)
+else if(['deep','polar','planet','panorama','live','chase'].includes(entry))openFinder(false,entry==='chase'?'polar':entry)

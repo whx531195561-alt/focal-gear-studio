@@ -1,5 +1,5 @@
-import {rotation} from './engine.js?v=3'
-import {display,paint} from './finish.js?v=3'
+import {rotation} from './engine.js?v=4'
+import {display,paint,pocketImage} from './finish.js?v=4'
 
 function upsideDown(image){
  const {data,width,height}=image
@@ -147,7 +147,7 @@ export function updateGear(g,s){
    M.pan=rot([0,Y,0],pan)
    M.tilt=M.pan.clone().multiply(rot([0,Y,0],0,-tilt))
    M.filter=filter<.003?false:M.tilt.clone().multiply(rot([0,Y,16],0,0,(1-filter)*12,[0,4*(1-filter),39*(1-filter)]))
-   M.screen=L?rot([0,0,16],12*screen,0,-7*screen,[53*travel(screen,.12,1),7*screen,22*travel(screen,0,.52)]):rot([0,1,16],0,0,-90*screen,[0,0,1.06*screen])
+   M.screen=L?rot([0,0,16],12*screen,0,-7*screen,[53*travel(screen,.12,1),7*screen,22*travel(screen,0,.52)]):rot([0,1,16],0,0,-90*screen,[0,0,1.06*screen+1.95*Math.sin(Math.PI*screen)])
    const joystick=L?[-6.05,-39,14]:[-7.5,-41,14]
    M.stick=rot(joystick,pan*.24,-tilt*.61,0,[pan*.017,tilt*.033,0])
    M.zoom=L?shift(0,2.85*zoom,0):shift(0,0,-.21*zoom)
@@ -181,14 +181,27 @@ export function updateGear(g,s){
    }
  }
  g.articulate(M)
+ // The glass turns mechanically. UVs are expressed in the fixed camera frame.
+ if(g.rotor){
+    const {start,end,x,y}=g.rotor
+    for(let j=start;j<end;j+=8){
+       g.v[j+6]=.5+(g.v[j]-x)/52
+       g.v[j+7]=.5-(g.v[j+1]-y)/52
+    }
+ }
  // Update the small live screen only when the chosen lens or orientation changes.
- const portrait=i===3&&screen>.55, flip=A&&screen>.5
+ const portrait=false, flip=A&&screen>.5
  const zoomStep=Math.round(zoom*16)/16
  const dark=s.power>.5
  const signature=[portrait,flip,zoomStep,filter>.96,dark,Math.round(iris*8)].join('/')
  if(g.screenSignature===signature)return
  g.screenSignature=signature
- for(const {face,img,ratio,mode,quality,original} of g.displays){
+ for(const {face,img,ratio,mode,quality,original,rotor} of g.displays){
+    if(rotor){
+      const label=zoomStep?(1+zoomStep).toFixed(1)+'×':quality
+      g.materials[face].tex=dark?null:g.lastPhoto?pocketImage(g.lastPhoto,label,{review:true}):!zoomStep&&filter<.96?original:pocketImage(img,label,{factor:1+zoomStep,dim:filter>.96})
+      continue
+    }
     if(g.lastPhoto&&!dark&&mode!=='mono'){
        const image=display(g.lastPhoto,ratio,mode,quality,{portrait,review:true})
        g.materials[face].tex=flip&&mode==='wave'?upsideDown(image):image
