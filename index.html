@@ -5,15 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101d2c">
 <title>FOCAL · 影像器材 3D 展厅</title>
-<meta name="description" content="在雪山与海浪之间转动影石 Insta360 X6、Luna Ultra、Ace Pro 2 和大疆 Osmo 系列。放大机身细节，对比参数，试着取景。">
+<meta name="description" content="在雪山与海浪之间转动影石 Insta360 X6、Luna Ultra、Ace Pro 2 和大疆 Osmo 系列。翻转屏幕、拆装镜片，在实拍影像里跟随水母和灵缇犬，抓拍喜欢的瞬间。">
 <link rel="icon" href="iris.svg" type="image/svg+xml">
 <link rel="preload" as="font" href="lib/inter.woff2" crossorigin>
 <link rel="preload" as="image" href="media/alps.webp">
 <link rel="preload" as="image" href="media/still-0.webp">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="studio.css?v=3">
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="layer" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="redo" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.4 7M3 4v6h6"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5M9 9 4 4m11 5 5-5m0 16-5-5m-6 0-5 5"/></symbol>
   <symbol id="cube" viewBox="0 0 24 24"><path d="M12 2 21 7v10l-9 5-9-5V7zM3.4 7.3 12 12l8.6-4.7M12 12v9.5M7.5 4.5l9 5"/></symbol>
   <symbol id="frame" viewBox="0 0 24 24"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5"/></symbol>
   <symbol id="exitframe" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/></symbol>
@@ -62,8 +67,28 @@
         <h1 id="title"><span>Insta360</span> <span>X6</span></h1>
         <div class="stats" id="stats"></div>
         <div class="actions">
-          <button id="explore" class="cta"><svg><use href="#cube"/></svg>探索细节</button>
-          <button id="spin" aria-pressed="false"><i><svg><use href="#play"/></svg></i><span>自动旋转</span></button>
+          <button id="workshop" class="cta"><svg><use href="#layer"/></svg>配件工坊</button>
+          <button id="explore"><i><svg><use href="#cube"/></svg></i>探索细节</button>
+        </div>
+      </section>
+      <section id="bench" hidden aria-label="配件工坊">
+        <div class="benchTop">
+           <button id="closeKit"><svg><use href="#arrow"/></svg>返回展厅</button>
+           <span id="kitModel"></span>
+           <button id="resetKit"><svg><use href="#redo"/></svg>全部复位</button>
+        </div>
+        <div class="benchTitle"><h2>配件工坊</h2><span id="kitLabel"></span></div>
+        <div id="parts" role="group" aria-label="可操作的部件"></div>
+        <div class="trackRow">
+           <div class="tuning">
+             <div class="tuneName"><label for="travel" id="partName"></label><output id="measure" for="travel"></output></div>
+             <div class="ticks"><input type="range" id="travel" min="0" max="100" step="1" value="0"></div>
+           </div>
+           <button id="operate" class="cta"></button>
+        </div>
+        <div class="benchBottom">
+          <button id="unfold"><svg><use href="#expand"/></svg><span>一键展开</span></button>
+          <button id="kitFinder"><svg><use href="#focus"/></svg>模拟取景</button>
         </div>
       </section>
       <section id="detail" hidden>
@@ -74,11 +99,13 @@
       </section>
     </div>
     <div class="controls">
+      <button class="tool tip" id="spin" aria-label="自动旋转" data-tip="自动旋转" aria-pressed="false"><svg><use href="#play"/></svg></button>
       <button class="tool tip" id="zoomIn" aria-label="放大" data-tip="放大"><svg><use href="#plus"/></svg></button>
       <button class="tool tip" id="zoomOut" aria-label="缩小" data-tip="缩小"><svg><use href="#minus"/></svg></button>
       <button class="tool tip" id="reset" aria-label="重置视角" data-tip="重置视角"><svg><use href="#resetIcon"/></svg></button>
     </div>
-    <div class="gesture"><svg><use href="#mouse"/></svg><span>拖动旋转<i></i>滚轮缩放</span></div>
+    <div class="gesture"><svg><use href="#mouse"/></svg><span>点击部件<i></i>拖动旋转<i></i>滚轮缩放</span></div>
+    <div id="pickLabel" hidden aria-hidden="true"></div>
   </section>
   <div class="lineup" id="lineup" role="group" aria-label="选择相机"></div>
   <div role="status" id="message"></div>
@@ -95,7 +122,7 @@
 </dialog>
 <dialog id="finder" aria-label="模拟取景">
   <div class="finderTop">
-    <div class="finderName"><svg><use href="#focus"/></svg><span id="finderName"></span><small>模拟取景</small></div>
+    <div class="finderName"><svg><use href="#focus"/></svg><span id="finderName"></span><small id="sceneName">模拟取景</small></div>
     <div class="finderTools">
       <button id="gridSwitch" aria-label="辅助线" aria-pressed="true" class="round"><svg><use href="#grid"/></svg></button>
       <button id="aspect" aria-label="改变画幅">16:9</button>
@@ -106,19 +133,31 @@
     <div id="picture" tabindex="0" role="group" aria-label="拖动调整构图，滚轮控制缩放">
       <canvas id="photo"></canvas>
       <div class="guides"></div><div class="cross"></div><div class="flash"></div>
+      <div id="tracking" hidden><i></i><i></i></div>
+      <div id="onAir" hidden><b></b><span>动态取景</span></div>
+      <div id="frameInfo" aria-hidden="true"></div>
+      <button id="retry" hidden>重新加载场景</button>
     </div>
   </section>
   <section class="finderBottom">
+    <div id="transport" hidden>
+      <button id="motion" aria-label="暂停场景"><svg><use href="#pause"/></svg></button>
+      <time id="position">00:00</time>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="场景进度">
+      <button id="rate" aria-label="切换播放速度">1×</button>
+      <button id="follow" aria-pressed="true" aria-label="主体跟随"><svg><use href="#focus"/></svg><span>跟随</span></button>
+    </div>
     <p id="finderTip">拖动画面调整构图，按下快门定格画面</p>
     <div id="zoomLevels" aria-label="取景倍率"></div>
     <div class="shoot">
       <div class="photos" aria-label="选择场景"></div>
       <button id="shutter" aria-label="拍照"></button>
-      <div class="saveArea"><a id="download" hidden download="FOCAL.jpg"><svg><use href="#save"/></svg>保存照片</a></div>
+      <div class="saveArea"><button id="review" hidden><img alt="查看刚拍的照片"></button><a id="download" hidden download="FOCAL.jpg"><svg><use href="#save"/></svg>保存照片</a></div>
     </div>
-    <small>仅模拟构图与裁切，场景为创作素材，非相机实拍样片。</small>
+    <small id="sourceInfo"></small>
+    <div id="proof" hidden role="group" aria-label="拍摄回放"><img alt="刚刚拍摄的画面"><div><button id="retake"><svg><use href="#arrow"/></svg>继续取景</button><a id="saveProof" class="cta" download="FOCAL.jpg"><svg><use href="#save"/></svg>保存照片</a></div></div>
   </section>
 </dialog>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

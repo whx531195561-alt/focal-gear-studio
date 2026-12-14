@@ -71,7 +71,17 @@ export function opticalGlass(){
     radial(c,136,149,130,[[0,'#45617e45'],[1,'#1a346300']])
   })
 }
-export function display(img,ratio,mode='normal',quality='8K·50'){
+export function display(img,ratio,mode='normal',quality='8K·50',{portrait=false,factor=1,dim=false,review=false}={}){
+  if(portrait){
+    const src=display(img,1/ratio,mode,quality,{factor,dim,review})
+    const canvas=document.createElement('canvas')
+    canvas.width=src.width;canvas.height=src.height
+    canvas.getContext('2d').putImageData(src,0,0)
+    return paint(src.height,src.width,(k,w,h)=>{
+      k.translate(0,h);k.rotate(-Math.PI/2)
+      k.drawImage(canvas,0,0)
+    })
+  }
   const W=ratio>1?680:500,H=Math.round(W/ratio)
   return paint(W,H,(c,w,h)=>{
     c.fillStyle='#090b0e';c.fillRect(0,0,w,h)
@@ -84,9 +94,27 @@ export function display(img,ratio,mode='normal',quality='8K·50'){
       type(c,'REC',270,513,63)
       return
     }
-    const s=Math.max(w/img.width,h/img.height)*(mode==='pocket'?1.35:1)
+    if(review){
+      // Show the full captured frame, preserving its framing on a differently shaped LCD.
+      const scale=Math.min(w/img.width,h/img.height)
+      const dw=img.width*scale,dh=img.height*scale
+      const cover=Math.max(w/img.width,h/img.height)*1.12
+      c.save()
+      c.globalAlpha=.32
+      if('filter' in c)c.filter='blur(16px)'
+      c.drawImage(img,(w-img.width*cover)/2,(h-img.height*cover)/2,img.width*cover,img.height*cover)
+      c.restore()
+      c.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh)
+      const d=w*.04
+      c.fillStyle='#ffffffed'
+      c.beginPath();c.moveTo(d,d);c.lineTo(2*d,d*1.6);c.lineTo(d,d*2.2);c.closePath();c.fill()
+      type(c,'PLAY',3.6*d,1.63*d,d*.9)
+      return
+    }
+    const s=Math.max(w/img.width,h/img.height)*(mode==='pocket'?1.35:1)*factor
     const x=(w-s*img.width)*(mode==='pocket'?.95:mode==='wave'?.92:.5),y=(h-s*img.height)*.47
     c.drawImage(img,x,y,s*img.width,s*img.height)
+    if(dim){c.fillStyle='rgba(9,21,38,.39)';c.fillRect(0,0,w,h)}
     const G=c.createLinearGradient(0,0,0,h)
     G.addColorStop(0,'#07121d77');G.addColorStop(.27,'#00000000');G.addColorStop(.78,'#00000000');G.addColorStop(1,'#06081560')
     c.fillStyle=G;c.fillRect(0,0,w,h)

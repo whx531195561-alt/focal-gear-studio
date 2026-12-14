@@ -1,7 +1,9 @@
-import {lineup} from './catalog.js'
-import {pose,makeModel} from './cameras.js'
-import {Studio,rotation,project} from './engine.js'
-import {setupModes} from './modes.js'
+import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=3'
+import {updateGear} from './gear.js?v=3'
+import {lineup} from './catalog.js?v=3'
+import {pose,makeModel} from './cameras.js?v=3'
+import {Studio,rotation,project} from './engine.js?v=3'
+import {setupModes} from './modes.js?v=3'
 
 const $=id=>document.getElementById(id)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -22,9 +24,169 @@ const models=new Map()
 const setPressed=(el,b)=>el.setAttribute('aria-pressed',String(b))
 function message(s){$('message').innerText=s;$('message').classList.add('show');clearTimeout(infoTimer);infoTimer=setTimeout(()=>$('message').classList.remove('show'),2000)}
 function photo(name){
- if(!pictures.has(name))pictures.set(name,(async()=>{const image=new Image();image.src='media/'+name+'.webp';await image.decode();return image})())
+ if(!pictures.has(name))pictures.set(name,(async()=>{const image=new Image();image.src='media/'+name+'.webp';try{await image.decode();return image}catch(error){pictures.delete(name);throw error}})())
  return pictures.get(name)
 }
+const lastShots=new Map()
+function previewShot(i,frame){
+ const size=760/Math.max(frame.width,frame.height)
+ const copy=document.createElement('canvas')
+ copy.width=Math.round(frame.width*size);copy.height=Math.round(frame.height*size)
+ copy.getContext('2d').drawImage(frame,0,0,copy.width,copy.height)
+ lastShots.set(i,copy)
+ if(i===current){settings.power=0;dirty=true}
+}
+function clearPreview(){
+ if(!lastShots.delete(current))return
+ dirty=true
+}
+const configurations=lineup.map((_,i)=>makeDefault(i))
+const remembers=lineup.map(()=>null)
+let working=false,selected=null,settings=configurations[0],motion={...settings},dirty=true,allView=false
+const hasChange=()=>settings.power||kits[current].some(p=>Math.abs(settings[p.id]-p.home)>.001)
+const onBench=(focus=selected?.id)=>benchView(current,focus,settings,small.matches)
+function orient(id){
+ const aim=onBench(id)
+ aim.yaw+=360*Math.round((yaw-aim.yaw)/360)
+ tween(aim)
+}
+function restView(){
+ if(working)return onBench(allView?'all':selected.id)
+ if(feature>=0)return centerView(feature)
+ return hasChange()?onBench('all'):centerView(-1)
+}
+function updateTravel(dt){
+ let more=false
+ if(!dirty)return false
+ for(const key of Object.keys(settings)){
+   const change=settings[key]-motion[key]
+   if(reduced.matches||Math.abs(change)<.0015)motion[key]=settings[key]
+   else {
+     const delta=dt*1.97
+     motion[key]+=Math.sign(change)*Math.min(Math.abs(change),delta,Math.abs(change)*(1-Math.exp(-dt*11.6)))
+     more=true
+   }
+ }
+ if(model){
+   const capture=lastShots.get(current)
+   if(model.lastPhoto!==capture){model.lastPhoto=capture;model.screenSignature=null}
+   updateGear(model,motion)
+ }
+ dirty=more||!model
+ return more
+}
+function refreshPanel(){
+ gallery.classList.toggle('changed',!!hasChange())
+ if(!working)return
+ const p=selected,value=settings[p.id]
+ Array.from($('parts').children).forEach((b,j)=>{
+   const item=kits[current][j],v=settings[item.id]
+   b.classList.toggle('modified',Math.abs(v-item.home)>.001)
+   setPressed(b,item===p)
+   b.querySelector('small').textContent=readout(item,v)
+   b.title=actionName(item,v)+' · '+item.name
+ })
+ $('partName').textContent=p.name
+ $('measure').textContent=readout(p,value)
+ $('travel').value=Math.round(value*100)
+ $('travel').setAttribute('aria-valuetext',readout(p,value))
+ $('travel').style.setProperty('--pct',value*100+'%')
+ $('operate').textContent=actionName(p,value)
+ const wide=Object.entries(opened(current)).every(([k,v])=>Math.abs(v-settings[k])<.001)
+ $('unfold').querySelector('span').textContent=wide?'一键收回':'一键展开'
+ setPressed($('unfold'),wide)
+}
+function setCurrent(p,value,{snap=false,face=true}={}){
+ if(['filter','zoom','iris'].includes(p.id))clearPreview()
+ selected=remembers[current]=p
+ allView=false
+ const priorWind=settings.wind,priorMount=settings.mount
+ setPart(settings,p.id,value)
+ if(!snap&&p.id==='guard'&&settings.wind&&!priorWind)message('防风罩已同步滑出，为保护镜留出空间')
+ if(!snap&&p.id==='tripod'&&settings.mount&&!priorMount)message('快拆底座已同步装上')
+ if(snap)Object.assign(motion,settings)
+ dirty=true
+ refreshPanel()
+ if(face)orient(p.id)
+ else ask()
+}
+function buildPanel(){
+ const pos=current,label=lineup[pos].brand+' '+lineup[pos].name
+ $('kitLabel').textContent=label
+ $('kitModel').textContent=label
+ $('parts').replaceChildren(...kits[pos].map(p=>{
+    const b=document.createElement('button')
+    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+p.path+'"/></svg><span><b>'+p.name+'</b><small></small></span>'
+    b.ariaLabel=p.name
+    b.onclick=()=>togglePiece(p)
+    return b
+ }))
+}
+function togglePiece(p,desired){
+ clickSound()
+ const v=desired??nextValue(p,settings[p.id])
+ setCurrent(p,v)
+}
+function showBench(p,desired){
+ if(!working){
+   spin(false);working=true;feature=-1
+   gallery.classList.remove('inspect','focusOnly')
+   fullState()
+   gallery.classList.add('working')
+   $('detail').hidden=$('overview').hidden=true
+   $('bench').hidden=false
+   document.querySelector('.gesture span').textContent='点按或拖动部件 · 拖动空白处旋转'
+   selected=remembers[current]||kits[current][0]
+   buildPanel();reveal($('bench'))
+ }
+ if(p)togglePiece(p,desired)
+ else if(!remembers[current]&&!hasChange())togglePiece(selected)
+ else {refreshPanel();orient(allView?'all':selected.id)}
+}
+function exitBench(move=true){
+ if(!working)return
+ working=false
+ gallery.classList.remove('working')
+ $('bench').hidden=true;$('overview').hidden=false
+ document.querySelector('.gesture span').innerHTML='点击部件<i></i>拖动旋转<i></i>滚轮缩放'
+ if(move){
+   reveal($('overview'))
+   tween(restView())
+ }
+}
+function configureAll(show){
+ clickSound()
+ clearPreview()
+ Object.assign(settings,show?opened(current):makeDefault(current))
+ allView=true;dirty=true
+ refreshPanel();orient('all')
+}
+$('workshop').onclick=()=>showBench()
+$('closeKit').onclick=()=>exitBench()
+$('resetKit').onclick=()=>configureAll(false)
+$('operate').onclick=()=>togglePiece(selected)
+$('kitFinder').onclick=()=>$('try').click()
+$('unfold').onclick=()=>configureAll($('unfold').getAttribute('aria-pressed')!=='true')
+$('travel').oninput=e=>{
+ const v=+e.target.value/100
+ const fit=['screen','pole','tripod','grip','mount','iris'].includes(selected.id)
+ setCurrent(selected,v,{snap:true,face:fit})
+}
+$('travel').onchange=()=>clickSound()
+function pressPart(id){
+ if(!id)return
+ if(id==='power'||settings.power&&(id==='view'||id==='shutter')){
+   settings.power=1-settings.power;dirty=true;refreshPanel();clickSound()
+   message(settings.power?'屏幕已熄灭，点击屏幕唤醒':'已唤醒屏幕')
+   ask();return
+ }
+ if(id==='view'||id==='shutter'){
+   openFinder(id==='shutter');return
+ }
+ const p=pieceFor(id,current)
+ if(p)showBench(p,id==='wide'?0:id==='tele'?1:undefined)
+}
+
 function clickSound(shutter=false){
  if(!soundOn||!sound)return
  let t=sound.currentTime
@@ -76,7 +238,7 @@ document.addEventListener('fullscreenchange',fullState)
 function spin(b){
  spinning=b
  setPressed($('spin'),b)
- $('spin').querySelector('span').textContent=b?'暂停旋转':'自动旋转'
+ $('spin').ariaLabel=$('spin').dataset.tip=b?'暂停旋转':'自动旋转'
  $('spin').querySelector('use').setAttribute('href',b?'#pause':'#play')
  if(b){velocity=0;target=null;last=0;ask()}else if(!active)settle()
 }
@@ -95,11 +257,11 @@ function apply(t){yaw=t.yaw;pitch=t.pitch;roll=t.roll;center=t.center.slice();ma
 function zoom(amount){
  if(spinning)spin(false)
  let z=target?.mag||mag
- const t={yaw,pitch,roll,center,...target,mag:clamp(z*amount,.65,maxZoom())}
+ const t={yaw,pitch,roll,center,...target,mag:clamp(z*amount,.36,maxZoom())}
  tween(t)
 }
-function maxZoom(){return feature>=0?3.15:2.2}
-function reset(){spin(false);tween(centerView(feature))}
+function maxZoom(){return working||feature>=0?3.15:2.2}
+function reset(){spin(false);tween(restView())}
 function pinFeatures(){
  const f=lineup[current].features
  return [f[0],current===2?f[2]:f[1]]
@@ -110,6 +272,7 @@ function syncPins(){
  for(const b of pins.querySelectorAll('button')) b.onclick=()=>detail(lineup[current].features.indexOf(f[+b.dataset.id]))
 }
 function placePins(m,cx,cy,unit){
+ if(working||hasChange())return
  const hidden=spinning||active||feature>=0||Math.abs((yaw-pose[current].angle[0])%360)>1&&Math.cos((yaw-pose[current].angle[0])*Math.PI/180)<.999||Math.abs(pitch-pose[current].angle[1])>3||Math.abs(mag-1)>.065
  viewer.classList.toggle('noPins',hidden)
  if(hidden)return
@@ -136,7 +299,7 @@ function display(still=false){
  const [cx,cy]=project(m,center,P.focal)
  const magnified=mag>1.11
  gallery.classList.toggle('zoomed',magnified)
- $('zoomIn').disabled=mag>=maxZoom()-.002;$('zoomOut').disabled=mag<=.651
+ $('zoomIn').disabled=mag>=maxZoom()-.002;$('zoomOut').disabled=mag<=.361
  placePins(m,cx,cy,scale)
  if(!model||!renderer){
     if(needsRestore){
@@ -144,9 +307,9 @@ function display(still=false){
     }
     return
  }
- if(usingPoster&&!still&&!active&&!spinning&&!target&&mag===1&&feature<0&&!velocity&&Math.abs(yaw-P.angle[0])<.001&&Math.abs(pitch-P.angle[1])<.001)return
- const w=Math.min(span*1.28*mag,span*1.48,viewer.clientWidth*1.1)
- const h=Math.min(span*1.27*mag,span*1.56,viewer.clientHeight*1.08)
+ if(!working&&!hasChange()&&!lastShots.has(current)&&usingPoster&&!still&&!active&&!spinning&&!target&&mag===1&&feature<0&&!velocity&&Math.abs(yaw-P.angle[0])<.001&&Math.abs(pitch-P.angle[1])<.001)return
+ const w=Math.min(span*1.28*Math.max(1,mag),span*1.48,viewer.clientWidth*1.1)
+ const h=Math.min(span*1.27*Math.max(1,mag),span*1.56,viewer.clientHeight*1.08)
  const ss=still?Math.min(2.4,(renderer.portable?1060:1440)/Math.max(w,h)):Math.min(1.42,(renderer.portable?410:frameSize)/Math.max(w,h))
  const W=Math.max(1,Math.round(w*ss)),H=Math.max(1,Math.round(h*ss))
  if(!span)return
@@ -165,6 +328,7 @@ function frame(now){
  if(document.hidden||document.querySelector('dialog[open]'))return
  const dt=last?clamp((now-last)/1000,.007,.054):.018
  last=now
+ const articulating=updateTravel(dt)
  if(spinning)yaw+=dt*24
  else if(!active&&Math.abs(velocity)>1){yaw+=velocity*dt;velocity*=Math.exp(-dt*6)}
  else velocity=0
@@ -175,7 +339,7 @@ function frame(now){
    if(Math.abs(yaw-target.yaw)+Math.abs(pitch-target.pitch)+Math.abs(roll-target.roll)+Math.abs(mag-target.mag)*60+center.reduce((v,c,i)=>v+Math.abs(c-target.center[i]),0)<.23)apply(target)
  }
  display(false)
- if(velocity||spinning||target)ask()
+ if(velocity||spinning||target||articulating)ask()
  else if(!active)settle()
 }
 function ask(){clearTimeout(stillTimer);if(!request)request=requestAnimationFrame(frame)}
@@ -186,6 +350,7 @@ function settle(){
 function width(){span=rig.offsetWidth;display();settle()}
 new ResizeObserver(width).observe(rig)
 function detail(n){
+ exitBench(false)
  clickSound()
  spin(false);feature=n
  gallery.classList.toggle('inspect',n>=0)
@@ -201,18 +366,20 @@ function detail(n){
   }))
   reveal($('topic'))
  }else reveal($('overview'))
- tween(centerView(n))
+ tween(restView())
 }
 function reveal(node){
  if(!reduced.matches)node.animate([{transform:'translateY(12px)',opacity:.15},{transform:'none',opacity:1}],{duration:430,easing:'cubic-bezier(.23,.75,.33,1)'})
 }
 function showCamera(which,first=false){
  const id=++indexToken
+ hideHint();held=null;tapping='';pointers.clear();active=false;viewer.classList.remove('drag')
+ settings=configurations[which];motion={...settings};dirty=true;allView=false
  if(!first)clickSound()
  spin(false);velocity=0;feature=-1;current=which
  const p=lineup[which],P=pose[which],item=$('lineup').children[which]
  gallery.classList.remove('inspect','zoomed');gallery.classList.toggle('wave',P.scene==='ocean')
- $('detail').hidden=true;$('overview').hidden=false
+ $('detail').hidden=true;$('overview').hidden=working
  $('kind').innerHTML=p.maker+'<em>/</em>'+p.category
  $('title').innerHTML=p.title.map(a=>'<span>'+a+'</span>').join(' ')
  $('stats').innerHTML=p.stats.map(([v,u,t])=>'<div><strong>'+v+'<small class="'+(['°','″'].includes(u)?'super':'')+'">'+u+'</small></strong><span>'+t+'</span></div>').join('')
@@ -222,17 +389,23 @@ function showCamera(which,first=false){
  usingPoster=true;model=null;needsRestore=false;$('spin').disabled=false
  viewer.classList.remove('live');rig.classList.toggle('horizontal',which===2||which===4)
  poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp'
- apply(centerView(-1));syncPins();width();updateSound()
+ if(working){
+   selected=remembers[which]||kits[which][0]
+   buildPanel()
+   if(!remembers[which])togglePiece(selected)
+ }
+ refreshPanel()
+ apply(working?onBench(selected.id):restView());syncPins();width();updateSound()
  if(!first){
-    reveal($('overview'))
-    if(!reduced.matches)rig.animate([{opacity:.05,transform:'translate(-45%, -49%) scale(.88) rotate(6deg)'},{opacity:1,transform:'translate(-50%,-50%) scale(1) rotate(0)'}],{duration:590,easing:'cubic-bezier(.17,.76,.25,1)'})
+    reveal(working?$('bench'):$('overview'))
+    if(!working&&!reduced.matches)rig.animate([{opacity:.05,transform:'translate(-45%, -49%) scale(.88) rotate(6deg)'},{opacity:1,transform:'translate(-50%,-50%) scale(1) rotate(0)'}],{duration:590,easing:'cubic-bezier(.17,.76,.25,1)'})
  }
  Promise.all([studio,photo(P.image)]).then(([engine,img])=>{
    if(id!==indexToken)return
    if(!engine)throw Error('no WASM')
    if(!models.has(which))models.set(which,makeModel(which,img))
-   model=models.get(which);renderer=engine;renderer.prepare(model)
-   if(feature>=0||active||spinning||Math.abs(yaw-P.angle[0])>.1||mag!==1||Math.abs(pitch-P.angle[1])>.1)display(true)
+   model=models.get(which);renderer=engine;updateGear(model,motion);renderer.prepare(model);if(dirty)ask()
+   if(working||hasChange()||lastShots.has(which)||feature>=0||active||spinning||Math.abs(yaw-P.angle[0])>.1||mag!==1||Math.abs(pitch-P.angle[1])>.1)display(true)
  }).catch(()=>{
     if(id!==indexToken)return
     needsRestore=true;spin(false);$('spin').disabled=true
@@ -250,31 +423,41 @@ $('lineup').replaceChildren(...lineup.map((p,i)=>{
 $('zoomIn').onclick=()=>zoom(1.2);$('zoomOut').onclick=()=>zoom(1/1.2);$('reset').onclick=reset
 $('back').onclick=()=>detail(-1);$('explore').onclick=()=>detail(0)
 $('spin').onclick=()=>{clickSound();spin(!spinning)}
-$('home').onclick=()=>showCamera(0);$('exhibit').onclick=()=>feature>=0?detail(-1):reset()
+$('home').onclick=()=>{exitBench(false);showCamera(0)};$('exhibit').onclick=()=>working?exitBench():feature>=0?detail(-1):reset()
 const distance=()=>{const [a,b]=Array.from(pointers.values());return Math.hypot(a.x-b.x,a.y-b.y)}
-// Unproject a tap onto the actual rectangular glass surface, including the rear screens.
-const displays=[
- [[0,-20.14,13.67,38,47]], [[0,0,19.27,45,25]],
- [[0,0,-13.45,60,34]], [[0,1,19.27,45,25]],
- [[-17.69,3,13.21,27,27],[0,0,-13.45,60,34]]
-]
-function overDisplay(e){
- if(active||spinning||target||!span)return false
+// Hit test the actual moving mesh, with the same camera, zoom and pivot as the renderer.
+function partAt(e){
+ if(!span||!model||e.target.closest('button'))return ''
  const rect=$('floating').getBoundingClientRect(),P=pose[current]
- const scale=span/P.extent*mag,m=rotation(yaw,pitch,roll),a=m.elements
+ const scale=span/P.extent*mag,m=rotation(yaw,pitch,roll)
  const [cx,cy]=project(m,center,P.focal)
- const u=(e.clientX-rect.left-rect.width/2)/scale+cx,v=(rect.top+rect.height/2-e.clientY)/scale+cy
- const eye=[a[2]*P.focal,a[6]*P.focal,a[10]*P.focal]
- const ray=[u*a[0]+v*a[1]-eye[0],u*a[4]+v*a[5]-eye[1],u*a[8]+v*a[9]-eye[2]]
- return displays[current].some(([x,y,z,w,h])=>{
-    const depth=(z-eye[2])/ray[2]
-    return Math.sign(z)*ray[2]<-18&&Math.abs(eye[0]+ray[0]*depth-x)<w/2&&Math.abs(eye[1]+ray[1]*depth-y)<h/2
- })
+ return model.pick(m,(e.clientX-rect.left-rect.width/2)/scale+cx,(rect.top+rect.height/2-e.clientY)/scale+cy)
 }
-viewer.onpointerleave=()=>viewer.classList.remove('overScreen')
+function hideHint(){
+ viewer.classList.remove('overScreen');$('pickLabel').hidden=true
+}
+function hint(e){
+ if(spinning||target||active||e.target.closest('button'))return hideHint()
+ const id=partAt(e)
+ if(!id)return hideHint()
+ const p=pieceFor(id,current)
+ const label={power:settings.power?'唤醒屏幕':'关闭屏幕',view:settings.power?'唤醒屏幕':'进入取景器',shutter:'快门 · 抓拍',wide:'切至广角 · 20 mm',tele:'切至长焦 · 60 mm'}[id]||
+   (p?p.name+' · '+actionName(p,settings[p.id]):'')
+ if(!label)return hideHint()
+ viewer.classList.add('overScreen')
+ const chip=$('pickLabel')
+ chip.hidden=false;chip.textContent=label
+ chip.style.left=Math.min(e.clientX+17,innerWidth-chip.offsetWidth-14)+'px'
+ chip.style.top=Math.max(5,e.clientY-46)+'px'
+}
+let held=null,dragOrigin=null,hintFrame=0
+viewer.onpointerleave=hideHint
 viewer.onpointerdown=e=>{
  if(e.button!==0||e.target.closest('button')||needsRestore)return
- tapping=!pointers.size&&overDisplay(e)
+ hideHint()
+ tapping=pointers.size?'':partAt(e)
+ held=working&&tapping?pieceFor(tapping,current):null
+ dragOrigin=held?{...settings}:null
  hitStart=[e.clientX,e.clientY]
  if(spinning)spin(false)
  active=true;target=null;velocity=0;moved=0;prevAt=performance.now()
@@ -285,15 +468,33 @@ viewer.onpointerdown=e=>{
 viewer.onpointermove=e=>{
  const p=pointers.get(e.pointerId)
  if(!p){
-   if(e.pointerType==='mouse')viewer.classList.toggle('overScreen',overDisplay(e))
+   if(e.pointerType==='mouse'){
+      cancelAnimationFrame(hintFrame);hintFrame=requestAnimationFrame(()=>hint(e))
+   }
    return
  }
- if(tapping&&Math.hypot(e.clientX-hitStart[0],e.clientY-hitStart[1])<=6)return
- tapping=false
+ const tx=e.clientX-hitStart[0],ty=e.clientY-hitStart[1]
+ if(tapping&&Math.hypot(tx,ty)<=6)return
+ const from=tapping;tapping=''
  const dx=e.clientX-p.x,dy=e.clientY-p.y
  p.x=e.clientX;p.y=e.clientY
  if(pointers.size>1){
-   const d=distance();mag=clamp(mag*d/Math.max(4,pinch),.65,maxZoom());pinch=d;velocity=0
+   const d=distance();mag=clamp(mag*d/Math.max(4,pinch),.36,maxZoom());pinch=d;velocity=0
+ }else if(held){
+   // Both axes of the gimbal respond to a drag on its head or joystick.
+   const id=held.id,range=Math.max(72,span*.4)
+   if(id==='pan'||id==='tilt'||from==='stick'){
+     setPart(settings,'tilt',dragOrigin.tilt-ty/range)
+     setPart(settings,'pan',dragOrigin.pan+tx/range)
+     held=pieceFor(Math.abs(tx)>Math.abs(ty)?'pan':'tilt',current)
+     setCurrent(held,settings[held.id],{snap:true,face:false})
+   }else{
+     const axis={pole:ty,tripod:ty,grip:ty,mount:ty,battery:tx*(current===0?-1:1),usb:tx*(current===0?1:-1),front:-tx,back:tx,guard:-tx,wind:tx,screen:current===2?-ty:current===3?(tx+ty):tx,zoom:-ty}
+     let delta=axis[id]??tx
+     if(Math.abs(delta)<Math.hypot(tx,ty)*.26)delta=(Math.abs(tx)>Math.abs(ty)?tx:-ty)
+     setCurrent(held,dragOrigin[id]+delta/(range*.72),{snap:true,face:false})
+   }
+   moved=1
  }else{
    const gain=clamp(250/span,.36,.76)/Math.sqrt(mag)
    yaw+=dx*gain;pitch=clamp(pitch+dy*gain,-82,82);moved+=Math.abs(dx)+Math.abs(dy)
@@ -306,11 +507,16 @@ viewer.onpointermove=e=>{
 function up(e){
  if(!pointers.delete(e.pointerId)||pointers.size)return
  active=false;viewer.classList.remove('drag','overScreen')
- if(tapping&&e.type==='pointerup'&&overDisplay(e)){
-    tapping=false;velocity=0;$('try').click();return
+ const id=tapping; tapping=''
+ const piece=held;held=null
+ if(id&&e.type==='pointerup'){
+    velocity=0;pressPart(id);return
  }
- tapping=false
- if(reduced.matches||performance.now()-prevAt>95||moved<8||feature>=0)velocity=0
+ if(piece&&moved){
+   clickSound()
+   if(['pole','tripod','grip','screen','battery','mount'].includes(piece.id))orient(piece.id)
+ }
+ if(reduced.matches||performance.now()-prevAt>95||moved<8||feature>=0||working)velocity=0
  ask()
 }
 viewer.onpointerup=viewer.onpointercancel=viewer.onlostpointercapture=up
@@ -318,8 +524,10 @@ viewer.ondblclick=e=>{if(!e.target.closest('button'))reset()}
 viewer.onwheel=e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-150,150)*.00155))}
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.key!=='Escape'&&e.target.matches('input,select'))return
  if(e.key==='Escape'){
-   if(feature>=0)detail(-1)
+   if(working)exitBench()
+   else if(feature>=0)detail(-1)
    else if(gallery.classList.contains('focusOnly')){gallery.classList.remove('focusOnly');fullState()}
    else reset()
  }else if(e.key==='+'||e.key==='=')zoom(1.2)
@@ -343,7 +551,12 @@ if(!reduced.matches&&matchMedia('(pointer:fine)').matches)gallery.addEventListen
  document.querySelector('.scenery').style.transform='translate3d('+x+'px,'+y+'px,0)'
 })
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden){if(spinning||target)ask();if(soundOn)sound?.resume()}else sound?.suspend()
+ if(!document.hidden){if(spinning||target||dirty)ask();if(soundOn)sound?.resume()}else sound?.suspend()
 })
 showCamera(0,true)
-setupModes({getIndex:()=>current,photo,clickSound,icon,onClose:()=>{if(spinning||target)ask();else settle()}})
+const openFinder=setupModes({getIndex:()=>current,getGear:()=>settings,onPhoto:previewShot,photo,clickSound,icon,onClose:()=>{if(spinning||target||dirty)ask();else settle()}})
+
+// Shared entry links stay optional. The default landing page is the X6 showroom.
+const entry=new URLSearchParams(location.search).get('view')
+if(entry==='kit')showBench()
+else if(entry==='deep'||entry==='chase')openFinder(false,entry)

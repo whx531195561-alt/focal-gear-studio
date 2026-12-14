@@ -9,7 +9,67 @@ export function project(m,point,focus){
 }
 export class Geometry {
   constructor(){
-    this.v=[];this.f=[];this.materials=[];this.matrix=new Matrix4()
+    this.segments=[];this.version=0;this.textureVersion=0;this.v=[];this.f=[];this.materials=[];this.matrix=new Matrix4()
+  }
+  // Record a rigid subassembly in the shared vertex buffer. Innermost picks win.
+  part(id,fn){
+    const item={id,start:this.v.length,first:this.f.length}
+    this.segments.push(item)
+    fn()
+    item.end=this.v.length;item.last=this.f.length
+  }
+  finish(){
+    this.v=Float32Array.from(this.v); this.f=Int32Array.from(this.f)
+    this.rest=this.v.slice()
+    this.hits=new Array(this.f.length/4).fill('')
+    for(const p of this.segments)this.hits.fill(p.id,p.first/4,p.last/4)
+    return this
+  }
+  articulate(matrices){
+    const r=this.rest,v=this.v
+    for(const part of this.segments){
+      const transform=matrices[part.id]
+      if(transform===false){v.fill(0,part.start,part.end); continue}
+      if(!transform)continue
+      const a=transform.elements
+      for(let i=part.start;i<part.end;i+=8){
+        const x=r[i],y=r[i+1],z=r[i+2],nx=r[i+3],ny=r[i+4],nz=r[i+5]
+        v[i]=x*a[0]+y*a[4]+z*a[8]+a[12]
+        v[i+1]=x*a[1]+y*a[5]+z*a[9]+a[13]
+        v[i+2]=x*a[2]+y*a[6]+z*a[10]+a[14]
+        v[i+3]=nx*a[0]+ny*a[4]+nz*a[8]
+        v[i+4]=nx*a[1]+ny*a[5]+nz*a[9]
+        v[i+5]=nx*a[2]+ny*a[6]+nz*a[10]
+        v[i+6]=r[i+6];v[i+7]=r[i+7]
+      }
+    }
+    this.version++
+  }
+  // Ray in body coordinates. Test even the shell so a hidden button cannot fire.
+  pick(view,u,v){
+    const a=view.elements, d=this.focal
+    const ox=a[2]*d,oy=a[6]*d,oz=a[10]*d
+    const dx=a[0]*u+a[1]*v-ox,dy=a[4]*u+a[5]*v-oy,dz=a[8]*u+a[9]*v-oz
+    const vertices=this.v,faces=this.f
+    let distance=Infinity,part=''
+    for(let j=0;j<faces.length;j+=4){
+      const A=8*faces[j],B=8*faces[j+1],C=8*faces[j+2]
+      const x=vertices[A],y=vertices[A+1],z=vertices[A+2]
+      const bx=vertices[B]-x,by=vertices[B+1]-y,bz=vertices[B+2]-z
+      const cx=vertices[C]-x,cy=vertices[C+1]-y,cz=vertices[C+2]-z
+      const px=dy*cz-dz*cy,py=dz*cx-dx*cz,pz=dx*cy-dy*cx
+      const det=bx*px+by*py+bz*pz
+      if(det<1e-7)continue
+      const sx=ox-x,sy=oy-y,sz=oz-z
+      const U=sx*px+sy*py+sz*pz
+      if(U<0||U>det)continue
+      const qx=sy*bz-sz*by,qy=sz*bx-sx*bz,qz=sx*by-sy*bx
+      const V=dx*qx+dy*qy+dz*qz
+      if(V<0||U+V>det)continue
+      const t=(cx*qx+cy*qy+cz*qz)/det
+      if(t>0&&t<distance){distance=t;part=this.hits[j/4]}
+    }
+    return part
   }
   mat(color,shine=.5,grain=4,kind=0,tex=null){
     return this.materials.push({color,shine,grain,kind,tex})-1
@@ -104,8 +164,14 @@ export class Studio {
     if(pos>this.mem.buffer.byteLength)this.mem.grow(Math.ceil((pos-this.mem.buffer.byteLength)/65536))
   }
   prepare(g){
-    if(g===this.g)return
-    this.g=g
+    if(g===this.g&&this.textures===g.textureVersion){
+      if(this.version!==g.version){
+        new Float32Array(this.mem.buffer,this.args[0],g.v.length).set(g.v)
+        this.version=g.version
+      }
+      return
+    }
+    this.g=g;this.textures=g.textureVersion;this.version=g.version
     const V=this.core.__heap_base.value,F=V+4*g.v.length,M=F+4*g.f.length,view=M+36*g.materials.length,mat4=view+4*g.v.length
     let t=mat4+64
     this.reserve(t+g.materials.reduce((n,m)=>n+(m.tex?.data.length||0),0))

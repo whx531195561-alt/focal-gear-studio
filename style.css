@@ -72,10 +72,10 @@ h1 span:last-child{font-weight:605}
 .cta svg{width:1.37em;height:1.37em;stroke-width:1.8}
 .cta:hover{background:#ffe776;transform:translateY(-2px);box-shadow:0 8px 34px #ffdd4422}
 .cta:active{transform:scale(.97)}
-#spin{gap:11px;font-size:clamp(15px,1.06vw,19px);letter-spacing:.04em;font-weight:500;height:48px}
-#spin i{border:1px solid #ffffffa3;border-radius:50%;display:grid;place-items:center;width:34px;height:34px;transition:background .22s}
-#spin svg{width:17px;height:17px}
-#spin:hover i,#spin[aria-pressed=true] i{background:#fff2;border-color:#fff}
+#explore{gap:11px;font-size:clamp(15px,1.06vw,19px);letter-spacing:.04em;font-weight:500;height:48px}
+#explore i{border:1px solid #ffffffa3;border-radius:50%;display:grid;place-items:center;width:34px;height:34px;transition:background .22s}
+#explore svg{width:17px;height:17px}
+#explore:hover i,#explore[aria-pressed=true] i{background:#fff2;border-color:#fff}
 #viewer{position:absolute;inset:-3vh 0 -1vh 36%;outline-offset:-1rem;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
 #viewer.drag{cursor:grabbing}
 #viewer:focus-visible{outline:1px solid #fff5;border-radius:26px}
@@ -225,7 +225,7 @@ dialog[open]{animation:popup .31s var(--ease)}
  .controls{right:3.5vw}
  .tool{width:42px;height:42px}
  .cta{font-size:15px;padding-inline:1.5em}
- #spin{font-size:14px}
+ #explore{font-size:14px}
  #rig{height:min(79%,47vw)}
  #detail{max-width:35vw}
 }
@@ -239,8 +239,8 @@ dialog[open]{animation:popup .31s var(--ease)}
  .stats>div{padding-inline:12px}
  .stats span{font-size:12px}
  .actions{gap:1.8vw}
- #spin{gap:7px}
- #spin i{width:29px;height:29px}
+ #explore{gap:7px}
+ #explore i{width:29px;height:29px}
  .cta{padding-inline:1.18em;height:46px;gap:.45em}
  #rig{height:min(73%,46vw)}
  .gesture{bottom:5%}
@@ -297,8 +297,8 @@ dialog[open]{animation:popup .31s var(--ease)}
  .stats span{font-size:clamp(12px,3.35vw,16px)}
  .actions{position:absolute;bottom:0;left:0;right:0;margin:0;justify-content:center;gap:6.6vw}
  .cta{height:clamp(43px,5.55dvh,56px);font-size:15px;padding:0 1.55em;gap:8px}
- #spin{gap:9px;height:auto}
- #spin i{width:30px;height:30px}
+ #explore{gap:9px;height:auto}
+ #explore i{width:30px;height:30px}
  #viewer{inset:var(--intro) 0 var(--base)}
  #rig,#rig.horizontal{left:50%;top:47%;height:min(83%,85vw)}
  #rig.horizontal{height:min(75%,71vw)}
@@ -411,8 +411,8 @@ dialog[open]{animation:popup .31s var(--ease)}
  .stats span{font-size:11px}
  .actions{margin-top:2.35vh;gap:2.2vw}
  .cta{height:37px;font-size:13px;padding-inline:1.1em;gap:6px}
- #spin{font-size:13px;height:36px;gap:6px}
- #spin i{height:25px;width:25px}
+ #explore{font-size:13px;height:36px;gap:6px}
+ #explore i{height:25px;width:25px}
  .controls{top:48%;gap:5px}
  .tool{width:35px;height:35px}
  #viewer{inset:0 0 0 36%}
