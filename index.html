@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101d2c">
+<title>FOCAL · 影像器材 3D 展厅</title>
+<meta name="description" content="在雪山与海浪之间转动影石 Insta360 X6、Luna Ultra、Ace Pro 2 和大疆 Osmo 系列。放大机身细节，对比参数，试着取景。">
+<link rel="icon" href="iris.svg" type="image/svg+xml">
+<link rel="preload" as="font" href="lib/inter.woff2" crossorigin>
+<link rel="preload" as="image" href="media/alps.webp">
+<link rel="preload" as="image" href="media/still-0.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="cube" viewBox="0 0 24 24"><path d="M12 2 21 7v10l-9 5-9-5V7zM3.4 7.3 12 12l8.6-4.7M12 12v9.5M7.5 4.5l9 5"/></symbol>
+  <symbol id="frame" viewBox="0 0 24 24"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5"/></symbol>
+  <symbol id="exitframe" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/></symbol>
+  <symbol id="focus" viewBox="0 0 24 24"><use href="#frame"/><circle cx="12" cy="12" r="4.5"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.9a1 1 0 0 1 1.49-.86l11.1 7.09a1.02 1.02 0 0 1 0 1.74L8.49 20A1 1 0 0 1 7 19.1Z" stroke="none" fill="currentColor"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5v14m10-14v14" stroke-width="4"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="resetIcon" viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9.3 9.3 0 1 1 .8 6"/></symbol>
+  <symbol id="angle" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="mouse" viewBox="0 0 24 24"><rect x="5.2" y="1.7" width="13.6" height="20.6" rx="6.8"/><path d="M12 6v4"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></symbol>
+  <symbol id="swipe" viewBox="0 0 24 24"><path d="M7.7 13.7V5.5a1.6 1.6 0 0 1 3.2 0V12 9.3a1.6 1.6 0 0 1 3.2 0V12v-1.4a1.6 1.6 0 0 1 3.2 0V13v-1.1a1.6 1.6 0 0 1 3.2 0V16c0 2.6-1.6 4.8-3.5 5.4H9l-6-7c-1.3-1.8.3-3.7 2.1-2.6l2.6 1.9Z"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5"/></symbol>
+</svg>
+<main id="gallery">
+  <div class="scenery" aria-hidden="true"><div class="land alpine"></div><div class="land ocean"></div></div>
+  <div class="shade"></div>
+  <header>
+    <button class="brand" aria-label="FOCAL 展厅首页" id="home"><img src="iris.svg" width="41" height="41" alt="">FOCAL</button>
+    <nav aria-label="展厅导航">
+      <button class="active" id="exhibit" aria-current="page">产品展厅</button>
+      <button id="compare">机型对比</button>
+      <button id="try">模拟取景</button>
+    </nav>
+    <div class="utilities">
+      <button id="audio" class="tip" aria-label="开启音效" aria-pressed="false" data-tip="开启音效"><span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+      <span></span>
+      <button id="full" class="tip" aria-label="进入全屏" data-tip="进入全屏"><svg><use href="#frame"/></svg></button>
+    </div>
+  </header>
+  <section class="stage" aria-label="三维机身展示">
+    <div id="viewer" tabindex="0" role="group" aria-label="旋转影石 X6，方向键旋转，加减键缩放，按 0 复位">
+      <div id="rig">
+        <div id="floating">
+          <img id="poster" src="media/still-0.webp" fetchpriority="high" alt="影石 X6 全景运动相机">
+          <canvas id="product" aria-hidden="true"></canvas>
+          <div id="pins"></div>
+        </div>
+      </div>
+    </div>
+    <div id="story">
+      <section id="overview" aria-live="polite">
+        <div class="category"><b></b><span id="kind">影石 &nbsp; / &nbsp; 全景运动相机</span></div>
+        <h1 id="title"><span>Insta360</span> <span>X6</span></h1>
+        <div class="stats" id="stats"></div>
+        <div class="actions">
+          <button id="explore" class="cta"><svg><use href="#cube"/></svg>探索细节</button>
+          <button id="spin" aria-pressed="false"><i><svg><use href="#play"/></svg></i><span>自动旋转</span></button>
+        </div>
+      </section>
+      <section id="detail" hidden>
+        <button id="back"><svg><use href="#close"/></svg>返回全貌</button>
+        <div id="topic" aria-live="polite"><div class="category"><b></b><span id="detailName"></span></div><h2></h2><p></p></div>
+        <div id="featureTabs" aria-label="选择机身细节"></div>
+        <div class="actions"><button class="cta" id="tryHere"><svg><use href="#focus"/></svg>模拟取景</button><a class="specLink" id="more" target="_blank" rel="noopener noreferrer">官方参数</a></div>
+      </section>
+    </div>
+    <div class="controls">
+      <button class="tool tip" id="zoomIn" aria-label="放大" data-tip="放大"><svg><use href="#plus"/></svg></button>
+      <button class="tool tip" id="zoomOut" aria-label="缩小" data-tip="缩小"><svg><use href="#minus"/></svg></button>
+      <button class="tool tip" id="reset" aria-label="重置视角" data-tip="重置视角"><svg><use href="#resetIcon"/></svg></button>
+    </div>
+    <div class="gesture"><svg><use href="#mouse"/></svg><span>拖动旋转<i></i>滚轮缩放</span></div>
+  </section>
+  <div class="lineup" id="lineup" role="group" aria-label="选择相机"></div>
+  <div role="status" id="message"></div>
+</main>
+<dialog id="compareDialog" aria-labelledby="compareTitle">
+  <div class="panel">
+    <div class="dialogTop"><div><div class="category"><b></b>FOCAL</div><h2 id="compareTitle">机型对比</h2></div>
+      <button class="round dismiss" aria-label="关闭对比"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="compareHead"><span></span><div id="cameraA"></div><div id="cameraB"></div></div>
+    <div id="comparison" aria-live="polite"></div>
+    <p class="fine">数据来自影石与大疆官方规格页。视频规格因拍摄模式而异。机身为交互示意模型，细节以实物为准。</p>
+  </div>
+</dialog>
+<dialog id="finder" aria-label="模拟取景">
+  <div class="finderTop">
+    <div class="finderName"><svg><use href="#focus"/></svg><span id="finderName"></span><small>模拟取景</small></div>
+    <div class="finderTools">
+      <button id="gridSwitch" aria-label="辅助线" aria-pressed="true" class="round"><svg><use href="#grid"/></svg></button>
+      <button id="aspect" aria-label="改变画幅">16:9</button>
+      <button class="round dismiss" aria-label="退出取景"><svg><use href="#close"/></svg></button>
+    </div>
+  </div>
+  <section id="viewarea">
+    <div id="picture" tabindex="0" role="group" aria-label="拖动调整构图，滚轮控制缩放">
+      <canvas id="photo"></canvas>
+      <div class="guides"></div><div class="cross"></div><div class="flash"></div>
+    </div>
+  </section>
+  <section class="finderBottom">
+    <p id="finderTip">拖动画面调整构图，按下快门定格画面</p>
+    <div id="zoomLevels" aria-label="取景倍率"></div>
+    <div class="shoot">
+      <div class="photos" aria-label="选择场景"></div>
+      <button id="shutter" aria-label="拍照"></button>
+      <div class="saveArea"><a id="download" hidden download="FOCAL.jpg"><svg><use href="#save"/></svg>保存照片</a></div>
+    </div>
+    <small>仅模拟构图与裁切，场景为创作素材，非相机实拍样片。</small>
+  </section>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
