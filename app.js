@@ -1,21 +1,24 @@
-import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=4'
-import {updateGear} from './gear.js?v=4'
-import {lineup} from './catalog.js?v=4'
-import {pose,makeModel} from './cameras.js?v=4'
-import {Studio,rotation,project} from './engine.js?v=4'
-import {setupModes} from './modes.js?v=4'
+import {normAt} from './lens.js?v=5'
+import {createHardware} from './hardware.js?v=5'
+import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=5'
+import {updateGear} from './gear.js?v=5'
+import {lineup} from './catalog.js?v=5'
+import {pose,makeModel} from './cameras.js?v=5'
+import {Studio,rotation,project} from './engine.js?v=5'
+import {setupModes} from './modes.js?v=5'
 
 const $=id=>document.getElementById(id)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 const clamp=(x,a,b)=>Math.min(b,Math.max(x,a))
-const viewer=$('viewer'),gallery=$('gallery'),rig=$('rig'),poster=$('poster'),canvas=$('product'),pins=$('pins')
+const viewer=$('viewer'),gallery=$('gallery'),rig=$('rig'),poster=$('poster'),pins=$('pins')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const small=matchMedia('(max-width: 760px), (max-aspect-ratio: 4/5)')
-const ctx=canvas.getContext('2d',{alpha:true})
+let canvas=$('product'),hardware=createHardware(canvas,()=>ask())
+let ctx=hardware?null:canvas.getContext('2d',{alpha:true})
 const studio=Studio.create().catch(()=>null)
 let current=0,feature=-1,indexToken=0,model=null,renderer=null,spinning=false,active=false,usingPoster=true,needsRestore=false
-let yaw=-29,pitch=7,roll=-15,mag=1,center=[0,0,0],target,request,last=0,stillTimer,velocity=0,span=0
-let tapping=false,hitStart=null,frameSize=518,turn=null,panelStart=null
+let yaw=-29,pitch=7,roll=-15,mag=1,center=[0,0,0],target,request,last=0,velocity=0,span=0
+let tapping=false,hitStart=null,turn=null,panelStart=null
 let pointers=new Map(),pinch=0,moved=0,prevAt=0
 let sound=null,soundOn=false,noiseNode,noiseGain,infoTimer
 const pictures=new Map()
@@ -95,7 +98,8 @@ function refreshPanel(){
  })
  $('partName').textContent=p.name
  $('measure').textContent=readout(p,value)
- $('travel').value=Math.round(value*100)
+ $('travel').step=p.id==='zoom'?'0.001':'1'
+ $('travel').value=p.id==='zoom'?value*100:Math.round(value*100)
  $('travel').setAttribute('aria-valuetext',readout(p,value))
  $('travel').style.setProperty('--pct',value*100+'%')
  $('operate').textContent=actionName(p,value)
@@ -198,7 +202,7 @@ function pressPart(id){
    openFinder(id==='shutter');return
  }
  const p=pieceFor(id,current)
- if(p)showBench(p,id==='wide'?0:id==='tele'?1:undefined)
+ if(p)showBench(p,id==='wide'?0:id==='tele'?normAt(1,3):undefined)
 }
 
 function clickSound(shutter=false){
@@ -254,7 +258,7 @@ function spin(b){
  setPressed($('spin'),b)
  $('spin').ariaLabel=$('spin').dataset.tip=b?'暂停旋转':'自动旋转'
  $('spin').querySelector('use').setAttribute('href',b?'#pause':'#play')
- if(b){velocity=0;target=null;last=0;ask()}else if(!active)settle()
+ if(b){velocity=0;target=null;last=0;ask()}
 }
 function centerView(which){
  const p=pose[current],f=lineup[current].features[which]
@@ -309,7 +313,7 @@ function placePins(m,cx,cy,unit){
   pin.style.setProperty('--line-w',(Math.hypot(dx,dy)-(mobile?13:18))+'px')
  })
 }
-function display(still=false){
+function display(){
  const P=pose[current],scale=span/P.extent*mag,m=rotation(yaw,pitch,roll)
  const [cx,cy]=project(m,center,P.focal)
  const magnified=mag>1.11
@@ -322,21 +326,22 @@ function display(still=false){
     }
     return
  }
- if(!working&&!hasChange()&&!lastShots.has(current)&&usingPoster&&!still&&!active&&!spinning&&!target&&mag===1&&feature<0&&!velocity&&Math.abs(yaw-P.angle[0])<.001&&Math.abs(pitch-P.angle[1])<.001)return
- const w=Math.min(span*1.28*Math.max(1,mag),span*1.48,viewer.clientWidth*1.1)
- const h=Math.min(span*1.27*Math.max(1,mag),span*1.56,viewer.clientHeight*1.08)
- const ss=still?Math.min(2.4,(renderer.portable?1060:1440)/Math.max(w,h)):Math.min(1.42,(renderer.portable?410:frameSize)/Math.max(w,h))
- const W=Math.max(1,Math.round(w*ss)),H=Math.max(1,Math.round(h*ss))
  if(!span)return
- viewer.classList.toggle('rendering',!still)
- const start=performance.now()
- renderer.draw(model,ctx,W,H,scale*ss,m,cx,cy,still)
- if(!still&&!renderer.portable){
-    const elapsed=performance.now()-start
-    if(elapsed>16)frameSize=Math.max(405,frameSize-32)
-    else if(elapsed<9.6&&!turn&&!active)frameSize=Math.min(764,frameSize+12)
+ // One sampling grid for an entire viewport. Motion never changes the
+ // backing store, shaders, anti-aliasing or CSS compositing path.
+ const w=Math.ceil(Math.min(span*1.48,viewer.clientWidth*1.1))
+ const h=Math.ceil(Math.min(span*1.56,viewer.clientHeight*1.08))
+ const ss=Math.min(Math.max(2,window.devicePixelRatio||1),2.5,2048/Math.max(w,h))
+ const W=Math.max(1,Math.round(w*ss)),H=Math.max(1,Math.round(h*ss))
+ if(canvas.style.width!==w+'px'||canvas.style.height!==h+'px'){
+   canvas.style.width=w+'px';canvas.style.height=h+'px'
  }
- canvas.style.width=w+'px';canvas.style.height=h+'px'
+ if(hardware&&!hardware.draw(model,W,H,scale*ss,m,cx,cy)){
+    const next=canvas.cloneNode(false)
+    canvas.replaceWith(next);canvas=next;hardware=null
+    ctx=canvas.getContext('2d',{alpha:true})
+ }
+ if(!hardware)renderer.draw(model,ctx,W,H,scale*ss,m,cx,cy)
  if(usingPoster){viewer.classList.add('live');usingPoster=false}
 }
 function frame(now){
@@ -354,16 +359,13 @@ function frame(now){
    center=center.map((v,i)=>lerp(v,target.center[i]))
    if(Math.abs(yaw-target.yaw)+Math.abs(pitch-target.pitch)+Math.abs(roll-target.roll)+Math.abs(mag-target.mag)*60+center.reduce((v,c,i)=>v+Math.abs(c-target.center[i]),0)<.23)apply(target)
  }
- display(false)
+ display()
  if(velocity||spinning||target||articulating)ask()
- else if(!active)settle()
+
 }
-function ask(){clearTimeout(stillTimer);if(!request)request=requestAnimationFrame(frame)}
-function settle(){
- clearTimeout(stillTimer)
- if(!active&&!spinning&&!target&&model&&!usingPoster)stillTimer=setTimeout(()=>{if(!document.hidden&&!active&&!request&&!document.querySelector('dialog[open]'))display(true)},112)
-}
-function width(){span=rig.offsetWidth;display();settle()}
+function ask(){if(!request)request=requestAnimationFrame(frame)}
+function width(){span=rig.offsetWidth;display()}
+window.addEventListener('resize',width)
 new ResizeObserver(width).observe(rig)
 function detail(n){
  exitBench(false)
@@ -403,8 +405,8 @@ function showCamera(which,first=false){
 
  viewer.ariaLabel=p.brand+' '+p.name+'，方向键旋转，加减键缩放，按 0 复位'
  usingPoster=true;model=null;needsRestore=false;$('spin').disabled=false
- viewer.classList.remove('live','rendering');rig.classList.toggle('horizontal',which===2||which===4)
- poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp?v=4'
+ viewer.classList.remove('live');rig.classList.toggle('horizontal',which===2||which===4)
+ poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp?v=5'
  if(working){
    selected=remembers[which]||kits[which][0]
    buildPanel()
@@ -414,14 +416,17 @@ function showCamera(which,first=false){
  apply(working?onBench(selected.id):restView());syncPins();width();updateSound()
  if(!first){
     reveal(working?$('bench'):$('overview'))
-    if(!working&&!reduced.matches)rig.animate([{opacity:.05,transform:'translate(-45%, -49%) scale(.88) rotate(6deg)'},{opacity:1,transform:'translate(-50%,-50%) scale(1) rotate(0)'}],{duration:590,easing:'cubic-bezier(.17,.76,.25,1)'})
+    if(!working&&!reduced.matches)rig.animate([{opacity:.3},{opacity:1}],{duration:240,easing:'ease-out'})
  }
  Promise.all([studio,photo(P.image)]).then(([engine,img])=>{
    if(id!==indexToken)return
    if(!engine)throw Error('no WASM')
    if(!models.has(which))models.set(which,makeModel(which,img))
-   model=models.get(which);renderer=engine;updateGear(model,motion);renderer.prepare(model);if(dirty)ask()
-   if(working||hasChange()||lastShots.has(which)||feature>=0||active||spinning||Math.abs(yaw-P.angle[0])>.1||mag!==1||Math.abs(pitch-P.angle[1])>.1)display(true)
+   model=models.get(which);renderer=engine
+   if(!document.querySelector('dialog[open]')){
+     updateTravel(.018);display()
+     if(dirty)ask()
+   }else dirty=true
  }).catch(()=>{
     if(id!==indexToken)return
     needsRestore=true;spin(false);$('spin').disabled=true
@@ -432,7 +437,7 @@ function showCamera(which,first=false){
 $('lineup').replaceChildren(...lineup.map((p,i)=>{
  const b=document.createElement('button');b.className='cam'
  b.ariaLabel=p.brand+' '+p.name
- b.innerHTML='<img src="media/cam-'+i+'.webp?v=4" alt=""><div><small>'+p.brand+'</small><strong>'+(i>=3?'<span class="prefix">Osmo </span>'+p.name.slice(5):p.name)+'</strong></div>'
+ b.innerHTML='<img src="media/cam-'+i+'.webp?v=5" alt=""><div><small>'+p.brand+'</small><strong>'+(i>=3?'<span class="prefix">Osmo </span>'+p.name.slice(5):p.name)+'</strong></div>'
  b.onclick=()=>showCamera(i)
  return b
 }))
@@ -604,12 +609,13 @@ const openFinder=setupModes({getIndex:()=>current,getGear:()=>settings,onPhoto:p
  onAdjust:(key,val)=>{
    if(!(key in settings))return
    if(key==='screen')movePanel(val,false)
+   if(key==='zoom'||key==='iris'){clearPreview();motion[key]=val}
    settings[key]=val
    dirty=true
    refreshPanel()
- },photo,clickSound,icon,onClose:()=>{if(spinning||target||dirty)ask();else settle()}})
+ },photo,clickSound,icon,onClose:()=>{if(spinning||target||dirty)ask()}})
 
 // Shared entry links stay optional. The default landing page is the X6 showroom.
 const entry=params.get('view')
 if(entry==='kit')showBench()
-else if(['deep','polar','planet','panorama','live','chase'].includes(entry))openFinder(false,entry==='chase'?'polar':entry)
+else if(['deep','polar','planet','panorama','live','chase','ride','dog'].includes(entry))openFinder(false,entry==='chase'?'dog':entry)

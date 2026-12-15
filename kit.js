@@ -1,4 +1,5 @@
 // Per-camera controls. Every accessory has its own reversible travel or joint.
+import {normAt,ratioAt,times,stops} from './lens.js?v=5'
 const pieces={
  front:['屏幕侧镜片','镜片','旋出','装回','已锁定','已取下'],
  back:['背侧镜片','镜片','旋出','装回','已锁定','已取下'],
@@ -11,7 +12,7 @@ const pieces={
  portrait:['旋转屏','竖屏','转至竖屏','转至横屏','横屏','竖屏'],
  pan:['云台转向','转向','向右转','向左转','左转','右转'],
  tilt:['镜头俯仰','俯仰','向上仰','向下俯','俯拍','仰拍'],
- tele:['双摄变焦','变焦','切至长焦','切至广角','20 mm','60 mm'],
+ tele:['双摄变焦','变焦','切至 3×','回到 1×','1×','15×'],
  zoom:['变焦按键','变焦','拉近','拉远','1.0×','2.0×'],
  filter:['磁吸减光镜','滤镜','吸附','取下','未安装','ND16'],
  grip:['续航手柄','手柄','装上','取下','未安装','已安装'],
@@ -49,7 +50,7 @@ export const kits=perModel.map(keys=>keys.map(key=>{
  const [name,icon,on,off,start,end]=pieces[key], id=({portrait:'screen',remote:'screen',flip:'screen',tele:'zoom'})[key]||key
  return {key,id,name,on,off,start,end,path:partsSVG[icon],home:['pan','tilt'].includes(id)?.5:0}
 }))
-export const makeDefault=i=>Object.fromEntries([...kits[i].map(p=>[p.id,p.home]),['power',0]])
+export const makeDefault=i=>Object.fromEntries([...kits[i].map(p=>[p.id,p.home]),['power',0],['zoom',0]])
 export const readout=(p,v)=>{
  if(['tilt','pan'].includes(p.id)){
   const d=Math.round((v-.5)*(p.id==='pan'?130:56))
@@ -57,12 +58,15 @@ export const readout=(p,v)=>{
  }
  if(p.key==='flip'||p.key==='portrait'&&v>0&&v<1)return Math.round(v*(p.key==='flip'?180:90))+'°'
  if(p.id==='iris')return 'F'+(2+2*v).toFixed(1)
- if(p.key==='tele')return Math.round(20+40*v)+' mm'
- if(p.key==='zoom')return (1+v).toFixed(1)+'×'
+ if(p.key==='tele')return times(ratioAt(1,v))
+ if(p.key==='zoom')return times(ratioAt(3,v))
  return v<=.001?p.start:v>=.999?p.end:Math.round(v*100)+'%'
 }
-export const nextValue=(p,v)=>p.home===.5?(v>.501?0:1):v>=.5?0:1
-export const actionName=(p,v)=>nextValue(p,v)?p.on:p.off
+export const nextValue=(p,v)=>{
+ if(p.key==='tele')return normAt(1,stops[1].find(z=>z>ratioAt(1,v))||1)
+ return p.home===.5?(v>.501?0:1):v>=.5?0:1
+}
+export const actionName=(p,v)=>p.key==='tele'?'切至 '+readout(p,nextValue(p,v)):nextValue(p,v)?p.on:p.off
 export const pieceFor=(id,i)=>kits[i].find(p=>p.id===(
  id.startsWith('blade')?'iris':id.startsWith('foot')?'tripod':
  ({cell:'battery',adaptor:'mount',stick:'pan',panKey:'pan',wide:'zoom',tele:'zoom'})[id]||id
@@ -78,7 +82,7 @@ export function setPart(s,id,value){
 }
 export function opened(i){
  const s=makeDefault(i)
- for(const p of kits[i])setPart(s,p.id,({pan:.83,tilt:.72,pole:.48,iris:.65})[p.id]??1)
+ for(const p of kits[i])setPart(s,p.id,({pan:.83,tilt:.72,pole:.48,iris:.65,zoom:i===1?normAt(1,3):1})[p.id]??1)
  return s
 }
 

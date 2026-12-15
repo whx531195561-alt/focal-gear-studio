@@ -195,14 +195,32 @@ export class Studio {
     })
     this.offset=t;this.mat4=mat4;this.args=[V,g.v.length/8,F,g.f.length/4,M,mat4,view,t]
   }
-  draw(g,ctx,width,height,scale,matrix,cx=0,cy=0,detail=true){
+  draw(g,ctx,W,H,scale,matrix,cx=0,cy=0){
     this.prepare(g)
+    // Crop empty tiles only, by an integer offset. The resolution, optical
+    // center and pixel grid stay identical to a full view render.
+    const a=matrix.elements,v=g.v,d=g.focal
+    let l=W,r=0,t=H,b=0
+    for(let i=0;i<v.length;i+=8){
+      const x=v[i],y=v[i+1],z=v[i+2]
+      const k=scale/(1-(a[2]*x+a[6]*y+a[10]*z)/d)
+      const u=W*.5+(a[0]*x+a[4]*y+a[8]*z)*k-scale*cx
+      const q=H*.5-(a[1]*x+a[5]*y+a[9]*z)*k+scale*cy
+      if(u<l)l=u;if(u>r)r=u;if(q<t)t=q;if(q>b)b=q
+    }
+    l=Math.max(0,Math.floor(l)-3);t=Math.max(0,Math.floor(t)-3)
+    r=Math.min(W,Math.ceil(r)+3);b=Math.min(H,Math.ceil(b)+3)
+    const width=r-l,height=b-t
+    if(ctx.canvas.width!==W||ctx.canvas.height!==H){ctx.canvas.width=W;ctx.canvas.height=H}
+    else if(this.previous?.ctx===ctx)ctx.clearRect(...this.previous.rect)
+    else ctx.clearRect(0,0,W,H)
+    if(width<=0||height<=0)return
+    this.previous={ctx,rect:[l,t,width,height]}
     const out=this.offset+width*height*28
     this.reserve(out+width*height*4)
-    if(ctx.canvas.width!==width||ctx.canvas.height!==height){ctx.canvas.width=width;ctx.canvas.height=height}
-    new Float32Array(this.mem.buffer,this.mat4,16).set(matrix.elements)
-    this.core.render(...this.args,out,width,height,scale,g.focal,cx,cy,detail?1:0)
+    new Float32Array(this.mem.buffer,this.mat4,16).set(a)
+    this.core.render(...this.args,out,width,height,scale,d,cx+(l+r-W)*.5/scale,cy-(t+b-H)*.5/scale,1)
     const arr=new Uint8ClampedArray(this.mem.buffer,out,width*height*4)
-    ctx.putImageData(new ImageData(arr,width,height),0,0)
+    ctx.putImageData(new ImageData(arr,width,height),l,t)
   }
 }

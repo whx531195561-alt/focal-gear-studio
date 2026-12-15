@@ -1,12 +1,14 @@
-import {World,lensFocal,leader} from './world.js?v=4'
-import {lineup} from './catalog.js?v=4'
+import {maximum,quantize,normAt,ratioAt,times,stops,zoomName} from './lens.js?v=5'
+import {videoCrop,drawVideo,correctEdges} from './footage.js?v=5'
+import {World,lensFocal,leader} from './world.js?v=5'
+import {lineup} from './catalog.js?v=5'
 const $=id=>document.getElementById(id),limit=(v,l,h)=>Math.min(h,Math.max(l,v)),pi=Math.PI
 const comparison=$('compareDialog'),finder=$('finder')
 const picture=$('picture'),photoCanvas=$('photo'),ctx=photoCanvas.getContext('2d',{alpha:false})
 const labels=['相机类型','传感器','光圈','视频规格','显示屏','重量','适合场景']
 function options(id,a,b){
  const block=$(id)
- block.querySelector('img').src='media/cam-'+a+'.webp?v=4'
+ block.querySelector('img').src='media/cam-'+a+'.webp?v=5'
  block.querySelector('select').value=String(a)
  for(const item of block.querySelectorAll('option'))item.disabled=Number(item.value)===b
 }
@@ -19,9 +21,9 @@ function compareNow(i,j){
 const ratios=['16:9','4:3','1:1','9:16']
 const profiles=[
  {title:'360° 全景',items:['360° 环顾','小行星','全景展开']},
- {title:'双摄云台',items:['广角 20 mm','长焦 60 mm']},
- {title:'运动视角',items:['超广角','线性','窄角']},
- {title:'口袋云台',items:['云台跟随','俯仰锁定','2× 特写']},
+ {title:'双摄云台',items:stops[1].map(times)},
+ {title:'运动视角',items:['超广角','自然广角']},
+ {title:'口袋云台',items:['云台跟随','俯仰锁定']},
  {title:'可变光圈',items:['F2.0','F2.8','F4.0']}
 ]
 const tau=2*pi,pressed=(node,on)=>node.setAttribute('aria-pressed',String(!!on))
@@ -32,7 +34,7 @@ const bytes=async path=>{
 }
 let renderer
 function getWorld(){
- if(!renderer)renderer=bytes('lib/sky.wasm').then(b=>WebAssembly.instantiate(b)).then(r=>new World(r.instance.exports)).catch(err=>{renderer=null;throw err})
+ if(!renderer)renderer=bytes('lib/sky.wasm?v=5').then(b=>WebAssembly.instantiate(b)).then(r=>new World(r.instance.exports)).catch(err=>{renderer=null;throw err})
  return renderer
 }
 // Store the projection with an unfolded JPEG so compatible viewers can pan it.
@@ -50,11 +52,17 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  let scene,world,cam,gear,mode,shape,ratio,intro=0,ready=false,serial=0,request=0,shotLink,shotNo=0
  let yaw=0,pitch=0,heading=0,elevation=0,factor=1,fov=2,light=0,aspectW,aspectH,baseYaw,basePitch
  let lastView,time=0,stamp=0,moveUntil=0,tipTimer,gap=0,spin=false,tracked=false,doShot=false
- const planet=()=>cam===0&&mode===1,atlas=()=>cam===0&&mode===2
+ const flat=()=>scene==='dog'||scene==='ride'
+ const pano=()=>cam===0&&!flat()
+ const planet=()=>pano()&&mode===1,atlas=()=>pano()&&mode===2
  const phone=()=>innerHeight>innerWidth,turn=()=>cam===0||cam===1||cam===3
  const visible=()=>finder.open&&proof.hidden&&!document.hidden
  const active=()=>visible()&&ready
  const motion=()=>scene==='deep'&&visible()
+ const dial=$('magnification'),rail=$('zoomRail')
+ const gimbal=()=>cam===1||cam===3
+ let zoom=1,rawZoom=1,edgePower=0,effect=false,standardShape=0,panoMode=0,composition=false
+ const wants=()=>scene==='deep'?['gold','moon']:flat()?[scene]:[]
  function video(name){
    const f=document.createElement('video')
    f.muted=f.defaultMuted=f.playsInline=f.loop=f.autoplay=true
@@ -64,11 +72,27 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    return f
  }
  function syncVideo(){
-   if(motion()&&!films.gold)for(const name of ['gold','moon'])films[name]=video(name)
-   for(const f of Object.values(films)){
-     if(!motion()){f.pause();continue}
+   const names=visible()?wants():[]
+   for(const name of names)if(!films[name])films[name]=video(name)
+   for(const [name,f] of Object.entries(films)){
+     if(!names.includes(name)){f.pause();continue}
      if(f.paused)f.play().catch(()=>{})
    }
+ }
+ function loaded(f,signal){
+   if(f.readyState>=2&&f.videoWidth)return Promise.resolve()
+   return new Promise((resolve,reject)=>{
+     const done=(e)=>{
+       f.removeEventListener('loadeddata',done);f.removeEventListener('error',done)
+       signal.removeEventListener('abort',done);clearTimeout(timer)
+       if(e?.type==='loadeddata')resolve();else reject(Error('Video unavailable'))
+     }
+     const timer=setTimeout(done,24000)
+     signal.addEventListener('abort',done,{once:true})
+     f.addEventListener('loadeddata',done,{once:true})
+     f.addEventListener('error',done,{once:true})
+     if(f.error)f.load()
+   })
  }
  function frames(){
    const images={}
@@ -80,7 +104,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    tipTimer=setTimeout(()=>tip.classList.remove('show'),3300)
  }
  function spinMode(v){
-   intro=0;spin=cam===0&&v
+   intro=0;spin=pano()&&v
    pressed(orbit,spin)
    orbit.lastChild.textContent=spin?'停止环游':'自动环游'
  }
@@ -91,14 +115,63 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
      pressed(orbit,tracked)
    }
  }
+ function updateDial(){
+   rail.hidden=pano()
+   $('correction').hidden=cam!==2||mode!==1
+   pressed($('correction'),effect)
+   $('correction').querySelector('span').textContent=effect?'返回取景':'预览校正'
+   if(cam===2)$('sceneName').textContent=effect?'成片预览':'照片取景'
+   if(!pano()){
+     const label=zoomName(cam,factor)
+     dial.max=maximum(cam);dial.step=cam===1?.025:.01;dial.value=factor
+     dial.setAttribute('aria-valuetext',times(factor)+' · '+label)
+     $('zoomReadout').textContent=times(factor)
+     $('zoomSource').textContent=label
+     $('nearer').disabled=factor>=maximum(cam)
+     $('farther').disabled=factor<=1
+   }
+   Array.from(tools.children).forEach((b,i)=>pressed(b,b.dataset.zoom?Number(b.dataset.zoom)===factor:i===mode))
+ }
+ function setZoom(z){
+   if(pano())return
+   rawZoom=limit(z,1,maximum(cam))
+   const next=quantize(cam,rawZoom)
+   if(next!==factor){
+     factor=next;gear.zoom=normAt(cam,factor)
+     if(cam!==0)onAdjust('zoom',gear.zoom)
+     moveUntil=performance.now()+320
+   }
+   tip.classList.remove('show')
+   updateDial()
+ }
+ function buildModes(){
+   const preset=cam===1||cam===0&&flat()
+   const labels=preset?stops[cam].map(times):profiles[cam].items
+   tools.classList.toggle('stops',preset)
+   tools.setAttribute('aria-label',preset?'常用倍率':'镜头模式')
+   tools.replaceChildren(...labels.map((label,i)=>{
+     const b=document.createElement('button')
+     b.textContent=label
+     if(preset){
+       const v=stops[cam][i]
+       b.dataset.zoom=v;b.title=zoomName(cam,v)
+       b.onclick=()=>{clickSound();setZoom(v)}
+     }else b.onclick=()=>choose(i)
+     return b
+   }))
+ }
  function controls(){
-   const on360=cam===0
+   const on360=pano()
+   $('sceneName').textContent=cam===0&&flat()?'单镜头取景':profiles[cam].title
    bearing.hidden=!on360
-   orbit.hidden=!(on360||((cam===1||cam===3)&&scene==='deep'))
+   orbit.hidden=!(on360||(gimbal()&&(scene==='deep'||scene==='dog')))
    if(on360)orbit.innerHTML=icon('redo')+(spin?'停止环游':'自动环游')
    pressed(orbit,on360?spin:tracked)
-   Array.from(tools.children).forEach((b,i)=>pressed(b,i===mode))
-   scenes.forEach(b=>pressed(b,b.dataset.id===scene))
+   scenes.forEach(b=>{
+     b.hidden=b.dataset.id==='ride'&&gimbal()
+     pressed(b,b.dataset.id===scene)
+   })
+   updateDial()
    aspect.disabled=atlas()
    aspect.textContent=atlas()?'2:1':ratios[shape]
    const label=cam===3?'旋转屏幕，切换横竖构图':atlas()?'全景展开固定为 2:1':'改变画幅'
@@ -110,9 +183,20 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    const [a,b]=aspect.textContent.split(':').map(Number)
    ratio=a/b
    const compact=innerHeight<=535&&!phone()
-   const w=box.clientWidth-(compact?Math.min(182,box.clientWidth*.28):0)
+   const w=box.clientWidth-(compact?Math.min(208,box.clientWidth*.32):0)
    aspectW=Math.max(1,Math.min(w,box.clientHeight*ratio));aspectH=aspectW/ratio
    picture.style.width=aspectW+'px';picture.style.height=aspectH+'px'
+   const margin=(box.clientWidth-aspectW)/2
+   const below=!pano()&&!compact&&margin<87&&box.clientHeight-aspectH>96
+   const offset=!below&&!compact&&!pano()&&margin>=45&&margin<87?margin-83:0
+   picture.style.left=offset+'px'
+   picture.style.top=below?'-33px':''
+   rail.classList.toggle('below',below)
+   rail.classList.toggle('inset',!below&&!compact&&margin<45)
+   dial.setAttribute('aria-orientation',below?'horizontal':'vertical')
+   rail.style.top=below?((box.clientHeight+aspectH)*.5+11)+'px':''
+   rail.style.left=compact||below?'':(margin>=87?margin+aspectW+Math.min(22,margin-85):margin>=45?box.clientWidth-78:margin+aspectW-72)+'px'
+   rail.style.setProperty('--space',Math.round(box.clientHeight)+'px')
    stamp=0
  }
  function outputSize(edge){
@@ -121,64 +205,66 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  function baseFov(){
    if(planet())return 4*Math.atan(Math.max(ratio,1/ratio)/.648)
    if(cam===0)return 2.14
-   if(cam===1)return 2*Math.atan(18/(mode===1?60:20))
-   if(cam===2)return [2.58,1.61,1.11][mode]
-   if(cam===3)return mode===2?.807:1.415
+   if(cam===1)return 2*Math.atan(18/20)
+   if(cam===2)return 2.58
+   if(cam===3)return 1.415
    return 2.27
  }
- function lens(){return atlas()?2:cam===0||cam===4||cam===2&&mode===0?1:0}
+ function lens(){return atlas()?2:cam===0||cam===4||cam===2?1:0}
  function targetFov(){
    const d=lens()===1?4:2
-   return d*Math.atan(Math.tan(baseFov()/d)/factor)
+   return d*Math.atan(Math.tan(baseFov()/d)/(pano()?factor:zoom))
  }
  function center(){
-   baseYaw=scene==='deep'?0:2.18
-   basePitch=scene==='deep'?0:.11
+   baseYaw=scene==='polar'?2.18:0
+   basePitch=scene==='polar'?.11:0
    let ay=baseYaw,ap=basePitch
-   if(cam===1||cam===3){
+   if(gimbal()&&!flat()){
      ay+=(gear.pan-.5)*1.58;ap+=(gear.tilt-.5)*1.14
-     if(scene==='deep'&&(cam===1&&mode===1||cam===3&&mode===2))ap+=.17
    }
    heading=yaw=ay
    elevation=pitch=atlas()?0:planet()?-pi/2:ap
-   factor=1;fov=targetFov()
-   light=.28*(gear.filter||0)+(cam===4?[0,.13,.29][mode]:0)
+   rawZoom=zoom=factor=cam===0?1:ratioAt(cam,gear.zoom)
+   fov=targetFov()
+   edgePower=0
+   light=.28*(gear.filter||0)+(cam===4?[0,.07,.15][mode]:0)
  }
  function explain(){
+   if(cam===0&&flat()){hint('单镜头画面 · 深海和极光支持环顾');return}
+   if(cam===2&&mode===1){hint('拍照取景不变 · 成片校正边缘');return}
+   if(scene==='dog'&&tracked){hint('跟拍中 · 拖动构图');return}
    const text=[
      ['拖动环顾 360° · 双击复位','左右旋转星球 · 双指或滚轮缩放','左右拖动，选择全景中心'][mode],
-     mode?'60 mm · 远处细节拉到眼前':'20 mm · 拖动调整双摄云台',
-     ['超广角 · 保留边缘弧度','线性 · 拉直画面边缘','窄角 · 集中画面中心'][mode],
-     ['拖动云台 · 右上角切换横竖屏','俯仰锁定 · 左右平移','2× 特写 · 拖动调整构图'][mode],
-     '切换光圈查看明暗 · 右上角调整画幅'
+     '拖动右侧刻度 · 1× 和 3× 为原生镜头',
+     '超广角 · 保留边缘弧度',
+     ['拖动云台 · 右上角切换横竖屏','俯仰锁定 · 左右平移'][mode],
+     '切换光圈看明暗 · 右侧刻度调倍率'
    ][cam]
    hint(text)
  }
  function reset(){
-   spinMode(false);setTracking(false);center();stamp=0;tip.classList.remove('show')
+   effect=false
+   if(!pano())setZoom(1)
+   spinMode(false);setTracking(false);center();updateDial()
+   stamp=0;tip.classList.remove('show')
  }
  function choose(i){
    if(intro){intro=0;heading=yaw;elevation=pitch}
-   if(mode===i){if(cam===0)reset();return}
-   clickSound();mode=i
-   const oldYaw=yaw
-   if(cam===1){gear.zoom=i;onAdjust('zoom',i)}
-   if(cam===3){gear.zoom=+(mode===2);onAdjust('zoom',gear.zoom)}
+   if(mode===i){if(pano())reset();return}
+   clickSound();mode=i;effect=false;moveUntil=performance.now()+420
    if(cam===4){gear.iris=[0,.4,1][mode];onAdjust('iris',gear.iris)}
-   if(cam===0)shape=planet()?2:standardShape
-   controls();fit()
-   if(cam===0){
-     center();heading=yaw=oldYaw
-     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)photoCanvas.animate?.([{opacity:.42},{opacity:1}],{duration:290})
-   }else{
-     factor=1
-     if((cam===1||cam===3)&&scene==='deep'&&!tracked&&Math.abs(yaw-baseYaw)<.29){
-       elevation=(cam===1&&i===1||cam===3&&i===2)?.17:0
-     }
-   }
+   if(pano()){
+     panoMode=mode;shape=planet()?2:standardShape
+     const oldYaw=yaw
+     controls();fit();center();heading=yaw=oldYaw
+   }else updateDial()
    explain()
  }
- let standardShape=0
+ function paint(k,w,h,v,t,high=false){
+   if(flat())drawVideo(k,w,h,films[scene],v)
+   else world.render(k,w,h,v,t,frames(),high)
+   if(v.edge)correctEdges(k,w,h,v.edge,world)
+ }
  function again(){
    if(!request&&active())request=requestAnimationFrame(tick)
  }
@@ -196,22 +282,29 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
      if(progress===1)intro=0
    }
    if(spin)heading+=dt*.118
-   if(tracked){
-     const [a,b]=leader(time);heading=a;elevation=cam===3&&mode===1?elevation:b+(cam===1&&mode===1||cam===3&&mode===2?.186:.089)
+   if(tracked&&!flat()){
+     const [a,b]=leader(time);heading=a;elevation=cam===3&&mode===1?elevation:b+.09+.093*limit((zoom-1)/2,0,1)
    }
    const blend=1-Math.exp(-dt*(cam===3?7.5:cam===1?13:31))
    const ease=(a,b)=>Math.abs(a-b)<.00018?b:a+(b-a)*blend
    if(!intro){yaw=ease(yaw,heading);pitch=ease(pitch,elevation)}
-   fov=ease(fov,targetFov())
-   if(cam===4)light=ease(light,[0,.13,.29][mode])
-   const changing=move||(!tracked&&!spin&&(heading!==yaw||pitch!==elevation||fov!==targetFov()))
-   const accelerated=world.fast
-   const ceiling=scene==='deep'?(changing&&!accelerated?1240:2240):(accelerated?2240:changing?880:1580)
-   const edge=Math.round(Math.min(Math.max(aspectW,aspectH)*Math.min(2,Math.max(1,devicePixelRatio)),ceiling))
-   const [w,h]=outputSize(Math.max(edge,2))
-   lastView={yaw,pitch,fov,lens:lens(),density:light}
-   try{world.render(ctx,w,h,lastView,time,frames())}catch(err){fail(err);return}
-   if(cam===0){
+   zoom=ease(zoom,factor)
+   fov=pano()?ease(fov,targetFov()):targetFov()
+   if(cam===4)light=ease(light,[0,.07,.15][mode])
+   // Still-photo framing stays put. Apply Natural Wide to the output
+   // and to the explicit result preview, never as a lens change.
+   if(cam===2)edgePower=ease(edgePower,mode===1&&effect?.052:0)
+   // Fixed pixel density throughout panning, tracking, zooming and idle.
+   const ceiling=scene==='polar'&&!world.fast?1580:2240
+   const edge=Math.round(Math.min(Math.max(aspectW,aspectH)*Math.min(2,Math.max(1.25,devicePixelRatio)),ceiling))
+   const [w,h]=outputSize(Math.max(edge,4))
+   const view={yaw,pitch,fov,lens:lens(),density:light,edge:edgePower}
+   if(flat()){
+      if(films[scene].readyState<2){again();return}
+      view.crop=videoCrop(scene,films[scene],ratio,zoom,yaw,pitch,tracked,cam===3&&mode===1)
+   }
+   try{paint(ctx,w,h,view,time);lastView=view}catch(err){fail(err);return}
+   if(pano()){
      const deg=(yaw-baseYaw)*180/pi
      bearing.querySelector('b').textContent=String((Math.round(deg)%360+360)%360).padStart(3,'0')+'°'
      bearing.style.setProperty('--offset',(-2*deg%100)+'px')
@@ -225,20 +318,39 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    for(const f of Object.values(films))f.pause()
    console.warn('Scene unavailable',err)
  }
+ let pending
  async function loadScene(id){
    const ticket=++serial
+   pending?.abort();pending=new AbortController()
    scene=id;ready=false;time=stamp=moveUntil=0;lastView=null;points.clear()
+   intro=0;spin=false;effect=false;setTracking(false)
+   if(cam===0)mode=flat()?0:panoMode
+   shape=planet()?2:standardShape
+   if(!composition&&cam!==3){
+     if(scene==='dog')shape=phone()?3:cam===4?2:1
+     if(scene==='ride')shape=phone()?2:0
+   }
    shutter.disabled=true;picture.classList.add('busy')
    $('loading').hidden=false;$('retry').hidden=true
-   controls();fit();reset();controls();syncVideo()
+   buildModes();controls();fit();center();updateDial()
+   if(scene==='dog'&&gimbal())setTracking(true)
+   syncVideo()
    try{
-     const names=scene==='deep'?['sea','nettle','blue']:['ridge','aurora','rim']
-     const [engine,...assets]=await Promise.all([getWorld(),...names.map(name=>name==='rim'?bytes('media/rim.bin'):photo(name))])
-     if(ticket!==serial||!finder.open)return
-     world=engine;world.set(id,Object.fromEntries(names.map((n,i)=>[n,assets[i]])))
+     if(flat()){
+       if(!films[id])films[id]=video(id)
+       const [engine]=await Promise.all([cam===2?getWorld():null,loaded(films[id],pending.signal)])
+       if(ticket!==serial||!finder.open)return
+       if(engine)world=engine
+     }else{
+       const names=scene==='deep'?['sea','nettle','blue']:['ridge','aurora','rim']
+       const [engine,...assets]=await Promise.all([getWorld(),...names.map(name=>name==='rim'?bytes('media/rim.bin'):photo(name))])
+       if(ticket!==serial||!finder.open)return
+       world=engine;world.set(id,Object.fromEntries(names.map((n,i)=>[n,assets[i]])))
+     }
      $('loading').hidden=true;picture.classList.remove('busy')
      ready=true;shutter.disabled=false
-     if(cam===0&&mode===0&&!doShot&&!matchMedia('(prefers-reduced-motion: reduce)').matches)intro=1
+     if(pano()&&mode===0&&!doShot&&!matchMedia('(prefers-reduced-motion: reduce)').matches)intro=1
+     if(flat()&&films[id].paused)syncVideo()
      explain();again()
    }catch(err){if(ticket===serial)fail(err)}
  }
@@ -251,7 +363,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  function showPhoto(on){
    proof.hidden=!on
    for(const el of finder.children)if(el!==proof)el.inert=on
-   if(on)$('retake').focus()
+   if(on)$('retake').focus({preventScroll:true})
    else if(finder.open)shutter.focus({preventScroll:true})
    syncVideo();again()
  }
@@ -259,13 +371,15 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    if(!active()||shutter.disabled||!lastView)return
    if(intro)manual()
    const take=++shotNo,device=cam,flat=atlas(),view={...lastView},t=time
-   const [w,h]=outputSize(flat?4096:2560)
+   if(cam===2)view.edge=mode===1?.052:0
+   if(view.crop)view.crop=videoCrop(scene,films[scene],ratio,zoom,yaw,pitch,tracked,cam===3&&mode===1)
+   const [w,h]=outputSize(flat?4096:view.crop?Math.ceil(Math.max(view.crop.sw,view.crop.sh)):2560)
    const name='FOCAL-'+['X6','Luna','Ace','Pocket','Action'][cam]+'-'+scene+(flat?'-360':planet()?'-planet':'')+'-'+Date.now()+'.jpg'
    shutter.disabled=true;clickSound(true);tip.classList.remove('show')
    picture.querySelector('.flash').animate?.([{opacity:.86},{opacity:0}],{duration:225,easing:'ease-out'})
    const still=document.createElement('canvas')
    let output=still
-   try{world.render(still.getContext('2d',{alpha:false}),w,h,view,t,frames(),true)}
+   try{paint(still.getContext('2d',{alpha:false}),w,h,view,t,true)}
    catch{output=photoCanvas}
    onPhoto(device,output)
    const width=output.width,height=output.height
@@ -289,19 +403,16 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    clickSound();cam=getIndex();gear={...getGear()};doShot=capture===true
    const p=lineup[cam]
    $('finderName').textContent=p.brand+' '+p.name
-   $('sceneName').textContent=profiles[cam].title
-   mode=[initial==='planet'?1:initial==='panorama'?2:0,gear.zoom>.5?1:0,0,gear.zoom>.5?2:0,gear.iris<.2?0:gear.iris<.7?1:2][cam]
+   panoMode=initial==='planet'?1:initial==='panorama'?2:0
+   mode=cam===4?(gear.iris<.2?0:gear.iris<.7?1:2):0
+   composition=false
    standardShape=cam===3?(gear.screen>=.5?3:0):cam===4?2:phone()?3:0
-   shape=planet()?2:standardShape
-   tools.replaceChildren(...profiles[cam].items.map((label,i)=>{
-     const b=document.createElement('button')
-     b.textContent=label;b.onclick=()=>choose(i);return b
-   }))
    finder.showModal()
-   loadScene(initial==='polar'||initial==='planet'||(!initial&&cam===4)?'polar':'deep')
+   const start=initial||['deep','dog','ride','dog','ride'][cam]
+   loadScene(start==='dog'?'dog':start==='ride'&&!gimbal()?'ride':start==='planet'||start==='polar'?'polar':'deep')
  }
  function halt(){
-   serial++;shotNo++;ready=false;doShot=false
+   serial++;pending?.abort();shotNo++;ready=false;doShot=false
    cancelAnimationFrame(request);request=0;points.clear();clearTimeout(tipTimer)
    showPhoto(false);freePhoto();onClose()
  }
@@ -330,7 +441,10 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  orbit.onclick=()=>{
    clickSound()
    if(cam===0){if(intro){heading=yaw;elevation=pitch}spinMode(!spin)}
-   else setTracking(!tracked)
+   else {
+     setTracking(!tracked)
+     if(tracked&&flat()){heading=0;if(!(cam===3&&mode===1))elevation=0}
+   }
    tip.classList.remove('show')
  }
  aspect.onclick=()=>{
@@ -338,8 +452,8 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    if(cam===3){
      shape=shape===3?0:3;gear.screen=+(shape===3);onAdjust('screen',gear.screen)
    }else shape=(shape+1)%ratios.length
-   if(!planet())standardShape=shape
-   controls();fit();factor=1;tip.classList.remove('show')
+   if(!planet()){standardShape=shape;composition=true}
+   controls();fit();tip.classList.remove('show')
  }
  $('review').onclick=()=>showPhoto(true)
  $('retake').onclick=()=>showPhoto(false)
@@ -353,6 +467,17 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    tip.classList.remove('show')
  }
  function pan(dx,dy){
+   if(flat()){
+     if(!lastView?.crop)return
+     const {sw,sh}=lastView.crop,f=films[scene],W=f.videoWidth,H=f.videoHeight
+     const origin=videoCrop(scene,f,ratio,zoom,0,0,false,false)
+     const x=lastView.crop.sx-origin.sx,y=origin.sy-lastView.crop.sy
+     if(tracked){heading=yaw=x/W;elevation=pitch=y/H}
+     manual()
+     heading=limit(heading-dx*sw/aspectW/W,-origin.sx/W,(W-sw-origin.sx)/W)
+     if(!(cam===3&&mode===1))elevation=limit(elevation+dy*sh/aspectH/H,(origin.sy+sh-H)/H,origin.sy/H)
+     return
+   }
    manual()
    const s=lensFocal(aspectW,aspectH,{lens:lens(),fov})
    heading-=planet()?dx*4/aspectW:dx/s
@@ -366,7 +491,32 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    if(intro)manual()
    moveUntil=performance.now()+100
    tip.classList.remove('show')
-   factor=limit(factor*v,planet()?.71:cam===0?.83:1,planet()?1.65:cam===0?2.45:cam===1&&mode===1?1.23:1.72)
+   if(!pano())setZoom(rawZoom*v)
+   else factor=limit(factor*v,planet()?.71:.83,planet()?1.65:2.45)
+ }
+ $('correction').onclick=()=>{
+   if(cam!==2||mode!==1)return
+   effect=!effect;updateDial();clickSound()
+   moveUntil=performance.now()+300
+   hint(effect?'成片预览 · 轻微校正边缘':'已返回照片取景')
+ }
+ dial.oninput=()=>setZoom(+dial.value)
+ $('zoomReadout').onclick=()=>setZoom(1)
+ rail.addEventListener('wheel',e=>{if(!active())return;e.preventDefault();magnify(Math.exp(-.0018*e.deltaY))},{passive:false})
+ for(const [id,sign] of [['nearer',1],['farther',-1]]){
+   const key=$(id)
+   let timer=0
+   function step(){setZoom(factor+sign*(cam===1?.1:.05))}
+   const stop=()=>{clearTimeout(timer);timer=0}
+   const repeat=()=>{step();if(!key.disabled&&finder.open)timer=setTimeout(repeat,65)}
+   key.onpointerdown=e=>{
+     if(e.button!==0)return
+     key.setPointerCapture(e.pointerId);step()
+     if(!key.disabled)timer=setTimeout(repeat,330)
+   }
+   key.onpointerup=key.onlostpointercapture=key.onpointercancel=stop
+   key.onclick=e=>{if(!e.detail)step()}
+   finder.addEventListener('close',stop)
  }
  function distance(){
    const [a,b]=points.values()
@@ -394,7 +544,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  picture.ondblclick=reset
  finder.addEventListener('pointerdown',syncVideo,{passive:true})
  finder.addEventListener('keydown',e=>{
-   if(!active()||e.altKey||e.metaKey||e.ctrlKey)return
+   if(!active()||e.altKey||e.metaKey||e.ctrlKey||e.target===dial&&/^(Arrow|Home|End|Page)/.test(e.key))return
    syncVideo()
    const keys={ArrowLeft:[33,0],ArrowRight:[-33,0],ArrowUp:[0,28],ArrowDown:[0,-28]}
    if(keys[e.key])pan(...keys[e.key])

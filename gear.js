@@ -1,5 +1,6 @@
-import {rotation} from './engine.js?v=4'
-import {display,paint,pocketImage} from './finish.js?v=4'
+import {ratioAt,times} from './lens.js?v=5'
+import {rotation} from './engine.js?v=5'
+import {display,paint,pocketImage} from './finish.js?v=5'
 
 function upsideDown(image){
  const {data,width,height}=image
@@ -191,15 +192,15 @@ export function updateGear(g,s){
  }
  // Update the small live screen only when the chosen lens or orientation changes.
  const portrait=false, flip=A&&screen>.5
- const zoomStep=Math.round(zoom*16)/16
+ const factor=ratioAt(i,zoom),zoomStep=factor>1?factor:0
  const dark=s.power>.5
  const signature=[portrait,flip,zoomStep,filter>.96,dark,Math.round(iris*8)].join('/')
  if(g.screenSignature===signature)return
  g.screenSignature=signature
  for(const {face,img,ratio,mode,quality,original,rotor} of g.displays){
     if(rotor){
-      const label=zoomStep?(1+zoomStep).toFixed(1)+'×':quality
-      g.materials[face].tex=dark?null:g.lastPhoto?pocketImage(g.lastPhoto,label,{review:true}):!zoomStep&&filter<.96?original:pocketImage(img,label,{factor:1+zoomStep,dim:filter>.96})
+      const label=zoomStep?times(factor):quality
+      g.materials[face].tex=dark?null:g.lastPhoto?pocketImage(g.lastPhoto,label,{review:true}):!zoomStep&&filter<.96?original:pocketImage(img,label,{factor,dim:filter>.96})
       continue
     }
     if(g.lastPhoto&&!dark&&mode!=='mono'){
@@ -207,9 +208,9 @@ export function updateGear(g,s){
        g.materials[face].tex=flip&&mode==='wave'?upsideDown(image):image
        continue
     }
-    const factor=1+(L?2:1)*zoomStep
-    const q=zoomStep>0?factor.toFixed(1)+'×':iris>0?'F'+(2+iris*2).toFixed(1):quality
-    g.materials[face].tex=dark?null:flip&&mode==='wave'?upsideDown(original):(!portrait&&!zoomStep&&filter<.96&&!iris)?original:display(img,ratio,mode,q,{portrait,factor,dim:filter>.96})
+    const q=zoomStep>0?times(factor):iris>0?'F'+(2+iris*2).toFixed(1):quality
+    g.materials[face].tex=dark?null:(!portrait&&!zoomStep&&filter<.96&&!iris)?original:display(img,ratio,mode,q,{portrait,factor,dim:filter>.96})
+    if(!dark&&flip&&mode==='wave')g.materials[face].tex=upsideDown(g.materials[face].tex)
  }
  g.textureVersion++
 }

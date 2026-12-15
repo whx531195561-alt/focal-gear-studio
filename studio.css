@@ -37,11 +37,11 @@
 #measure{color:var(--accent);font-variant-numeric:tabular-nums}
 .ticks{position:relative}
 .ticks:after{content:"";pointer-events:none;position:absolute;inset:auto 7px 0;height:4px;background:repeating-linear-gradient(90deg,#fff5 0 1px,transparent 1px 5%)}
-input[type=range]{appearance:none;-webkit-appearance:none;display:block;margin:0;width:100%;height:29px;background:none;outline-offset:2px;cursor:pointer;touch-action:pan-y;--pct:0%;--track:linear-gradient(90deg,var(--accent) var(--pct),#ffffff47 var(--pct))}
-input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:10px;background:var(--track)}
-input[type=range]::-moz-range-track{height:3px;border-radius:10px;background:var(--track)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px #ffdf4a1f,0 2px 4px #0003;margin-top:-6px}
-input[type=range]::-moz-range-thumb{border:none;width:15px;height:15px;border-radius:50%;background:var(--accent)}
+#travel{appearance:none;-webkit-appearance:none;display:block;margin:0;width:100%;height:29px;background:none;outline-offset:2px;cursor:pointer;touch-action:pan-y;--pct:0%;--track:linear-gradient(90deg,var(--accent) var(--pct),#ffffff47 var(--pct))}
+#travel::-webkit-slider-runnable-track{height:3px;border-radius:10px;background:var(--track)}
+#travel::-moz-range-track{height:3px;border-radius:10px;background:var(--track)}
+#travel::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px #ffdf4a1f,0 2px 4px #0003;margin-top:-6px}
+#travel::-moz-range-thumb{border:none;width:15px;height:15px;border-radius:50%;background:var(--accent)}
 #operate{min-width:7.2em;padding-inline:1em;font-size:15px;height:clamp(40px,5.1dvh,56px)}
 .benchBottom{margin-top:var(--sep);padding-top:calc(var(--sep)*.49);border-top:1px solid var(--line)}
 #unfold svg{color:var(--accent)}
@@ -222,4 +222,103 @@ input[type=range]::-moz-range-thumb{border:none;width:15px;height:15px;border-ra
  #bearing{top:7px}
  #finderTip{padding-block:5px}
 }
-#viewer.rendering #product{filter:none}
+
+
+/* The rail is a lens control, outside the frame whenever space allows. */
+#zoomRail{position:absolute;z-index:2;top:50%;transform:translateY(-50%);width:75px;display:flex;flex-direction:column;align-items:center;gap:8px;color:#eaf2fb;font-variant-numeric:tabular-nums;pointer-events:none}
+#zoomReadout,.lensDial{pointer-events:auto;background:#101d2cc9;border:1px solid #ffffff26;box-shadow:0 4px 12px #0002}
+#zoomReadout{min-width:55px;height:32px;padding:0 9px;border-radius:24px;font-size:14px;font-weight:650;color:var(--accent)}
+.lensDial{border-radius:25px;display:flex;flex-direction:column;align-items:center;padding:2px;touch-action:none}
+.lensDial button{width:37px;height:36px;touch-action:none;border-radius:50%}
+.lensDial svg{width:16px;height:16px}
+.lensDial button:disabled{opacity:.37;cursor:default}
+.lensDial button:enabled:hover,#zoomReadout:hover{color:var(--accent);background-color:#263847}
+#magnification{writing-mode:vertical-lr;direction:rtl;appearance:none;-webkit-appearance:none;width:38px;height:clamp(50px,calc(var(--space) - 158px),184px);outline-offset:0;background:repeating-linear-gradient(#dee9fe8a 0 1px,transparent 1px 7px) center/9px calc(100% - 12px) no-repeat,repeating-linear-gradient(#eaf5ffb0 0 1px,transparent 1px 35px) center/17px calc(100% - 12px) no-repeat;cursor:ns-resize;touch-action:none;margin:0}
+#magnification::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:4px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 2px #0b1722}
+#magnification::-moz-range-thumb{width:26px;height:4px;border:none;border-radius:3px;background:var(--accent);box-shadow:0 0 0 2px #0b1722}
+#zoomSource{font-size:11px;letter-spacing:.015em;color:#c7d2df;white-space:nowrap;text-shadow:0 1px 3px #0009}
+#zoomRail.inset #zoomSource{background:#050e19a1;border-radius:11px;padding:4px 7px;color:white}
+#zoomLevels.stops button{padding:0 13px;min-width:50px;font-variant-numeric:tabular-nums}
+.photos button{flex-direction:column;gap:6px;font-size:12px;font-weight:500}
+.photos{gap:clamp(16px,3.15vw,39px)}
+.photos button svg{width:25px;height:25px}
+.finderBottom .shoot{width:min(1100px,100%)}
+#photo{transition:none}
+#picture.busy #photo{opacity:0}
+#finderTip{width:max-content;max-width:calc(100% - 16px);text-align:center;white-space:normal;text-wrap:balance}
+@media(max-width:800px),(max-aspect-ratio:4/5){
+ .finderBottom .shoot{width:100%;max-width:540px;grid-template-columns:1fr auto 1fr;row-gap:13px;align-items:center}
+ .photos{grid-column:1/-1;grid-row:2;justify-content:space-evenly;gap:6px;width:100%;padding-top:11px;border-top:1px solid #ffffff17}
+ .photos button{font-size:11px;gap:3px;min-width:55px;min-height:38px}
+ .photos button svg{height:21px;width:21px}
+ #shutter{grid-column:2;grid-row:1}
+ .saveArea{display:contents}
+ #orbit{grid-row:1;grid-column:1;justify-self:center}
+ #review{grid-row:1;grid-column:3;justify-self:center}
+ #download{grid-row:1;grid-column:3;justify-self:end;width:34px;height:40px;justify-content:center}
+ #download span{display:none}
+ #zoomLevels.stops button{min-width:39px;padding:0 10px}
+ .finderBottom{gap:10px;padding-top:12px}
+ #zoomRail{gap:6px}
+ .lensDial button{height:32px;width:33px}
+ #zoomReadout{min-width:47px;height:28px;font-size:12px}
+ #zoomRail.inset #zoomSource{font-size:10px}
+}
+@media(max-width:520px){
+ #finder{padding-inline:2.75vw}
+ #zoomRail.inset{transform:translate(3px,-50%)}
+ #magnification{width:32px;height:clamp(55px,calc(var(--space) - 138px),150px)}
+ #zoomLevels.stops{max-width:100%;gap:2px}
+ #zoomLevels.stops button{padding:0 2.2vw;min-width:37px}
+ .finderBottom .shoot{row-gap:10px}
+ #review{transform:translateX(-9px)}
+}
+@media(max-height:715px) and (orientation:portrait){
+ .finderBottom .shoot{row-gap:7px}
+ .finderBottom{padding-block:9px max(7px,env(safe-area-inset-bottom));gap:8px}
+ .photos{padding-top:7px}
+ .photos button{min-height:34px;font-size:10px}
+ .photos button svg{height:18px}
+ #shutter{height:47px}
+}
+@media(max-height:535px) and (orientation:landscape){
+ #zoomRail{left:auto;right:11%;gap:3px}
+ #magnification{height:clamp(36px,calc(var(--space) - 108px),130px);width:33px}
+ #zoomReadout{height:24px;min-width:47px;font-size:12px}
+ #zoomSource{font-size:10px}
+ .lensDial button{height:25px;width:30px}
+ .finderBottom{padding-block:5px}
+ .finderBottom .shoot{display:flex;width:100%;max-width:none;align-items:center;justify-content:space-between;gap:9px}
+ #zoomLevels.stops{gap:0}
+ #zoomLevels.stops button{min-width:50px;height:clamp(23px,10vh,31px)}
+ .photos{display:flex;gap:2.4vw;border:none;padding:0;width:auto}
+ .photos button,#orbit{min-width:auto;flex-direction:row;gap:5px;min-height:34px;font-size:12px}
+ .photos button svg{width:19px;height:19px}
+ .saveArea{display:flex;gap:10px}
+ #download{width:30px;height:32px}
+ #download span{display:none}
+ #finderTip{font-size:11px}
+}
+@media(max-height:535px) and (max-width:660px) and (orientation:landscape){
+ .photos button svg,#orbit svg,#zoomSource{display:none}
+ #zoomRail{right:10%}
+ .photos{gap:2vw}
+}
+#correction{display:flex;align-items:center;justify-content:center;color:#c9d4df;gap:7px;font-size:14px;min-height:41px}
+#correction svg{height:20px;width:20px}
+#correction[aria-pressed=true],#correction:hover{color:var(--accent)}
+#zoomRail.below{left:50%;transform:translate(-50%,-50%);width:min(100%,448px);flex-direction:row;justify-content:center;gap:10px}
+.below .lensDial{flex-direction:row-reverse;max-width:58%;flex:1}
+.below #magnification{writing-mode:horizontal-tb;direction:ltr;height:31px;width:100%;min-width:50px;background:repeating-linear-gradient(to right,#bfd5ee70 0 1px,transparent 1px 6px) center/calc(100% - 4px) 9px no-repeat,repeating-linear-gradient(to right,#dfefffba 0 1px,transparent 1px 30px) center/calc(100% - 4px) 16px no-repeat;cursor:ew-resize}
+.below #magnification::-webkit-slider-thumb{width:4px;height:22px}
+.below #magnification::-moz-range-thumb{width:4px;height:22px}
+.below #zoomReadout{width:64px;padding:0 3px}
+.below #zoomSource{width:70px;text-align:left}
+@media(max-width:800px),(max-aspect-ratio:4/5){
+ #correction{grid-column:1;grid-row:1;justify-self:center;flex-direction:column;font-size:11px;gap:4px}
+ #finderTip{font-size:11px;letter-spacing:0;padding:7px 10px}
+}
+@media(max-height:535px) and (orientation:landscape){
+ #correction{font-size:12px;flex-direction:row;min-height:30px}
+ #correction svg{display:none}
+}

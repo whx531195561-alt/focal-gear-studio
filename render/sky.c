@@ -104,3 +104,20 @@ EX void sky(U*base,U*light,unsigned short *ridge,U* out,int w,int h,int scene,in
   }
  }
 }
+
+// A modest radial reprojection for Natural Wide. The first derivative is
+// one at the center. Strength is an illustrative framing curve, not a
+// measured camera calibration. Use the identical mapping for JPEG and live.
+EX void correct(U *src,U *dst,int w,int h,float strength){
+ float sx=.5f*(w-1),sy=.5f*(h-1);
+ float k=strength/(sx*sx+sy*sy);
+ for(int y=0;y<h;++y){
+  float dy=y-sy;
+  for(int x=0;x<w;++x){
+   float dx=x-sx,t=k*(dx*dx+dy*dy);
+   float u=x-t*dx,v=y-t*dy;
+   U value=sample(src,w,h,u,v);
+   *dst++=value|0xff000000u;
+  }
+ }
+}

@@ -1,4 +1,4 @@
-import {startGPU} from './water.js?v=4'
+import {startGPU} from './water.js?v=5'
 // The same camera basis drives the environment pass, particles and animated sea life.
 // Positions use azimuth and elevation in radians. Screen-space offsets are only used for UI.
 const pi=Math.PI,tau=pi*2,sin=Math.sin,cos=Math.cos,clip=(x,l,h)=>Math.min(h,Math.max(l,x))
