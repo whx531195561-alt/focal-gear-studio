@@ -1,14 +1,15 @@
-import {maximum,quantize,normAt,ratioAt,times,stops,zoomName} from './lens.js?v=6'
-import {videoCrop,drawVideo,correctEdges} from './footage.js?v=6'
-import {World,lensFocal,leader} from './world.js?v=6'
-import {lineup} from './catalog.js?v=6'
+import {maximum,quantize,normAt,ratioAt,times,stops,zoomName} from './lens.js?v=7'
+import {Coast,coastAssets} from './coast.js?v=7'
+import {correctEdges} from './footage.js?v=7'
+import {World,lensFocal,leader} from './world.js?v=7'
+import {lineup} from './catalog.js?v=7'
 const $=id=>document.getElementById(id),limit=(v,l,h)=>Math.min(h,Math.max(l,v)),pi=Math.PI
 const comparison=$('compareDialog'),finder=$('finder')
 const picture=$('picture'),photoCanvas=$('photo'),ctx=photoCanvas.getContext('2d',{alpha:false})
 const labels=['相机类型','传感器','光圈','视频规格','显示屏','重量','适合场景']
 function options(id,a,b){
  const block=$(id)
- block.querySelector('img').src='media/cam-'+a+'.webp?v=6'
+ block.querySelector('img').src='media/cam-'+a+'.webp?v=7'
  block.querySelector('select').value=String(a)
  for(const item of block.querySelectorAll('option'))item.disabled=Number(item.value)===b
 }
@@ -34,7 +35,7 @@ const bytes=async path=>{
 }
 let renderer
 function getWorld(){
- if(!renderer)renderer=bytes('lib/sky.wasm?v=6').then(b=>WebAssembly.instantiate(b)).then(r=>new World(r.instance.exports)).catch(err=>{renderer=null;throw err})
+ if(!renderer)renderer=bytes('lib/sky.wasm?v=7').then(b=>WebAssembly.instantiate(b)).then(r=>new World(r.instance.exports)).catch(err=>{renderer=null;throw err})
  return renderer
 }
 // Store the projection with an unfolded JPEG so compatible viewers can pan it.
@@ -47,13 +48,23 @@ function sphereJpeg(blob,w,h){
 export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPhoto,onAdjust}){
  const box=$('viewarea'),shutter=$('shutter'),aspect=$('aspect'),bearing=$('bearing'),tools=$('zoomLevels')
  const proof=$('proof'),orbit=$('orbit'),tip=$('finderTip')
- const toss=$('toss')
+ const cycle=$('cycle'),rideLane=[...$('lanes').children],perspective=$('perspective'),pace=$('pace')
+ let coast,coastLoad,tap,dirt=true
+ function getCoast(){
+   if(!coastLoad){
+     const core=bytes('lib/coast.wasm?v=7').then(b=>WebAssembly.instantiate(b))
+     coastLoad=Promise.all([core,...coastAssets.map(photo)]).then(([module,...images])=>
+       new Coast(Object.fromEntries(coastAssets.map((n,i)=>[n,images[i]])),module.instance.exports)
+     ).catch(err=>{coastLoad=null;throw err})
+   }
+   return coastLoad
+ }
  const scenes=[...finder.querySelectorAll('.photos button')]
  const points=new Map(),films={}
  let scene,world,cam,gear,mode,shape,ratio,intro=0,ready=false,serial=0,request=0,shotLink,shotNo=0
  let yaw=0,pitch=0,heading=0,elevation=0,factor=1,fov=2,light=0,aspectW,aspectH,baseYaw,basePitch
  let lastView,time=0,stamp=0,moveUntil=0,tipTimer,gap=0,spin=false,tracked=false,doShot=false
- const flat=()=>scene==='dog'||scene==='ride'
+ const flat=()=>scene==='ride'
  const pano=()=>cam===0&&!flat()
  const planet=()=>pano()&&mode===1,atlas=()=>pano()&&mode===2
  const phone=()=>innerHeight>innerWidth,turn=()=>cam===0||cam===1||cam===3
@@ -63,21 +74,13 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  const dial=$('magnification'),rail=$('zoomRail')
  const gimbal=()=>cam===1||cam===3
  let zoom=1,rawZoom=1,edgePower=0,effect=false,standardShape=0,panoMode=0,composition=false
- const wants=()=>scene==='deep'?['gold','moon']:flat()?[scene]:[]
+ const wants=()=>scene==='deep'?['gold','moon']:[]
  function video(name){
    const f=document.createElement('video')
    f.muted=f.defaultMuted=f.playsInline=f.loop=f.autoplay=true
    f.preload='auto';f.setAttribute('playsinline','');f.setAttribute('muted','')
    f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.disablePictureInPicture=true
-   if((name==='dog'||name==='ride')&&f.requestVideoFrameCallback){
-     const followFrame=(_,frame)=>{
-       f.frameTime=frame.mediaTime
-       f.frameNo=frame.presentedFrames
-       f.requestVideoFrameCallback(followFrame)
-     }
-     f.requestVideoFrameCallback(followFrame)
-   }
-   picture.prepend(f);f.src='media/'+name+'.mp4?v=6'
+   picture.prepend(f);f.src='media/'+name+'.mp4?v=7'
    return f
  }
  function syncVideo(){
@@ -87,21 +90,6 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
      if(!names.includes(name)){f.pause();continue}
      if(f.paused)f.play().catch(()=>{})
    }
- }
- function loaded(f,signal){
-   if(f.readyState>=2&&f.videoWidth)return Promise.resolve()
-   return new Promise((resolve,reject)=>{
-     const done=(e)=>{
-       f.removeEventListener('loadeddata',done);f.removeEventListener('error',done)
-       signal.removeEventListener('abort',done);clearTimeout(timer)
-       if(e?.type==='loadeddata')resolve();else reject(Error('Video unavailable'))
-     }
-     const timer=setTimeout(done,24000)
-     signal.addEventListener('abort',done,{once:true})
-     f.addEventListener('loadeddata',done,{once:true})
-     f.addEventListener('error',done,{once:true})
-     if(f.error)f.load()
-   })
  }
  function frames(){
    const images={}
@@ -171,10 +159,10 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  }
  function controls(){
    const on360=pano()
-   toss.hidden=scene!=='dog'||!ready
+   cycle.hidden=!flat()||!ready
    $('sceneName').textContent=cam===0&&flat()?'单镜头取景':profiles[cam].title
    bearing.hidden=!on360
-   orbit.hidden=!(on360||(gimbal()&&(scene==='deep'||scene==='dog')))
+   orbit.hidden=!(on360||(gimbal()&&scene==='deep'))
    if(on360)orbit.innerHTML=icon('redo')+(spin?'停止环游':'自动环游')
    pressed(orbit,on360?spin:tracked)
    scenes.forEach(b=>{
@@ -186,7 +174,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    aspect.textContent=atlas()?'2:1':ratios[shape]
    const label=cam===3?'旋转屏幕，切换横竖构图':atlas()?'全景展开固定为 2:1':'改变画幅'
    aspect.title=label;aspect.setAttribute('aria-label',label+'，当前 '+aspect.textContent)
-   picture.setAttribute('aria-label',atlas()?'拖动改变全景接缝位置':on360?'拖动环顾四周，双指或滚轮缩放，双击复位':'拖动取景，双指或滚轮缩放，双击复位')
+   picture.setAttribute('aria-label',flat()?'点画面左、中、右换道，方向键左右换道、上下调速，滚轮或双指变焦，双击复位':atlas()?'拖动改变全景接缝位置':on360?'拖动环顾四周，双指或滚轮缩放，双击复位':'拖动取景，双指或滚轮缩放，双击复位')
  }
  function fit(){
    if(!finder.open)return
@@ -200,11 +188,15 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    const below=!pano()&&!compact&&margin<87&&box.clientHeight-aspectH>96
    const offset=!below&&!compact&&!pano()&&margin>=45&&margin<87?margin-83:0
    picture.style.left=offset+'px'
-   picture.style.top=below?'-33px':''
+   cycle.classList.toggle('mini',aspectW<540||aspectH<334)
+   cycle.classList.toggle('tight',aspectW<306)
+   const dockRide=flat()&&below&&box.clientHeight-aspectH>126&&aspectW<540
+   picture.classList.toggle('rideDock',dockRide)
+   picture.style.top=below?(dockRide?'-57px':'-33px'):''
    rail.classList.toggle('below',below)
    rail.classList.toggle('inset',!below&&!compact&&margin<45)
    dial.setAttribute('aria-orientation',below?'horizontal':'vertical')
-   rail.style.top=below?((box.clientHeight+aspectH)*.5+11)+'px':''
+   rail.style.top=below?((box.clientHeight+aspectH)*.5+(dockRide?35:11))+'px':''
    rail.style.left=compact||below?'':(margin>=87?margin+aspectW+Math.min(22,margin-85):margin>=45?box.clientWidth-78:margin+aspectW-72)+'px'
    rail.style.setProperty('--space',Math.round(box.clientHeight)+'px')
    stamp=0
@@ -240,8 +232,8 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    light=.28*(gear.filter||0)+(cam===4?[0,.07,.15][mode]:0)
  }
  function explain(){
-   if(scene==='ride'||scene==='dog'){
-     tip.classList.remove('show')
+   if(flat()){
+     hint(aspectW<490?'点左、中、右换道，点时速调速':'点画面左、中、右换道  ·  ↑ ↓ 调速')
      return
    }
    if(cam===2&&mode===1){hint('拍照取景不变 · 成片校正边缘');return}
@@ -255,6 +247,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    hint(text)
  }
  function reset(){
+   if(flat()&&coast){coast.lane=1;rideUpdate()}
    effect=false
    if(!pano())setZoom(1)
    spinMode(false);setTracking(false);center();updateDial()
@@ -264,6 +257,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    if(intro){intro=0;heading=yaw;elevation=pitch}
    if(mode===i){if(pano())reset();return}
    clickSound();mode=i;effect=false;moveUntil=performance.now()+420
+   dirt=true
    if(cam===4){gear.iris=[0,.4,1][mode];onAdjust('iris',gear.iris)}
    if(pano()){
      panoMode=mode;shape=planet()?2:standardShape
@@ -273,7 +267,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    explain()
  }
  function paint(k,w,h,v,t,high=false){
-   if(flat())drawVideo(k,w,h,films[scene],v)
+   if(flat())coast.render(k,w,h,v,high)
    else world.render(k,w,h,v,t,frames(),high)
    if(v.edge)correctEdges(k,w,h,v.edge,world)
  }
@@ -283,20 +277,14 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  function tick(now){
    request=0
    if(!active())return
-   const dt=stamp?Math.min(.12,(now-stamp)*.001):.033
+   const dt=stamp?Math.min(.12,(now-stamp)*.001):flat()?0:.033
    const move=now<moveUntil||points.size>0||intro>0
    if(!move&&stamp){
-     if(flat()){
-       const f=films[scene]
-       // Repaint each new frame, including 60 fps. Never gate video on a
-       // fixed 31 ms interval or repaint a duplicate while the camera rests.
-       const still=zoom===factor&&yaw===heading&&pitch===elevation&&
-         (cam!==4||light===[0,.07,.15][mode])&&
-         (cam!==2||edgePower===(mode===1&&effect?.052:0))
-       if(still&&f.frameNo!==undefined&&f.frameNo===lastView?.frameNo&&tracked===lastView?.tracked){
-         again();return
-       }
-     }else if(now-stamp<(scene==='polar'&&!world.fast?39:31)){again();return}
+     if(!flat()&&now-stamp<(scene==='polar'&&!world.fast?39:31)){again();return}
+     if(flat()&&coast.paused&&!dirt&&zoom===factor&&yaw===heading&&pitch===elevation&&
+        (cam!==4||light===[0,.07,.15][mode])&&(cam!==2||edgePower===(mode===1&&effect?.052:0))){
+       stamp=now;again();return
+     }
    }
    stamp=now;time+=dt
    if(intro){
@@ -313,6 +301,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    const ease=(a,b)=>Math.abs(a-b)<.00018?b:a+(b-a)*blend
    if(!intro){yaw=ease(yaw,heading);pitch=ease(pitch,elevation)}
    zoom=ease(zoom,factor)
+   if(flat()){const bound=(1-1/zoom)*.5;heading=limit(heading,-bound,bound);elevation=limit(elevation,-bound,bound)}
    fov=pano()?ease(fov,targetFov()):targetFov()
    if(cam===4)light=ease(light,[0,.07,.15][mode])
    // Still-photo framing stays put. Apply Natural Wide to the output
@@ -324,9 +313,8 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    const [w,h]=outputSize(Math.max(edge,4))
    const view={yaw,pitch,fov,lens:lens(),density:light,edge:edgePower}
    if(flat()){
-      if(films[scene].readyState<2||films[scene].seeking){again();return}
-      view.frameNo=films[scene].frameNo;view.tracked=tracked
-      view.crop=videoCrop(scene,films[scene],ratio,zoom,yaw,pitch,tracked,cam===3&&mode===1)
+     coast.step(dt);view.zoom=zoom;dirt=false
+     rideStats()
    }
    try{paint(ctx,w,h,view,time);lastView=view}catch(err){fail(err);return}
    if(pano()){
@@ -338,34 +326,31 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    again()
  }
  function fail(err){
-   ready=false;toss.hidden=true;shutter.disabled=true;picture.classList.add('busy')
+   ready=false;cycle.hidden=true;shutter.disabled=true;picture.classList.add('busy')
    $('loading').hidden=true;$('retry').hidden=false
    for(const f of Object.values(films))f.pause()
    console.warn('Scene unavailable',err)
  }
- let pending
  async function loadScene(id){
    const ticket=++serial
-   pending?.abort();pending=new AbortController()
+   tap=null;dirt=true
    scene=id;ready=false;time=stamp=moveUntil=0;lastView=null;points.clear()
    intro=0;spin=false;effect=false;setTracking(false)
    if(cam===0)mode=flat()?0:panoMode
    shape=planet()?2:standardShape
    if(!composition&&cam!==3){
-     if(scene==='dog')shape=phone()||cam===4?2:1
      if(scene==='ride')shape=phone()?2:0
    }
    shutter.disabled=true;picture.classList.add('busy')
    $('loading').hidden=false;$('retry').hidden=true
    buildModes();controls();fit();center();updateDial()
-   if(scene==='dog'&&gimbal())setTracking(true)
    syncVideo()
    try{
      if(flat()){
-       if(!films[id])films[id]=video(id)
-       const [engine]=await Promise.all([cam===2?getWorld():null,loaded(films[id],pending.signal)])
+       const [engine,road]=await Promise.all([cam===2?getWorld():null,getCoast()])
        if(ticket!==serial||!finder.open)return
        if(engine)world=engine
+       coast=road;coast.paused=false;rideUpdate()
      }else{
        const names=scene==='deep'?['sea','nettle','blue']:['ridge','aurora','rim']
        const [engine,...assets]=await Promise.all([getWorld(),...names.map(name=>name==='rim'?bytes('media/rim.bin'):photo(name))])
@@ -373,9 +358,8 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
        world=engine;world.set(id,Object.fromEntries(names.map((n,i)=>[n,assets[i]])))
      }
      $('loading').hidden=true;picture.classList.remove('busy')
-     ready=true;shutter.disabled=false;toss.hidden=scene!=='dog'
+     ready=true;shutter.disabled=false;cycle.hidden=!flat()
      if(pano()&&mode===0&&!doShot&&!matchMedia('(prefers-reduced-motion: reduce)').matches)intro=1
-     if(flat()&&films[id].paused)syncVideo()
      explain();again()
    }catch(err){if(ticket===serial)fail(err)}
  }
@@ -390,15 +374,14 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    for(const el of finder.children)if(el!==proof)el.inert=on
    if(on)$('retake').focus({preventScroll:true})
    else if(finder.open)shutter.focus({preventScroll:true})
-   syncVideo();again()
+   stamp=0;dirt=true;syncVideo();again()
  }
  function shoot(){
    if(!active()||shutter.disabled||!lastView)return
    if(intro)manual()
    const take=++shotNo,device=cam,flat=atlas(),view={...lastView},t=time
    if(cam===2)view.edge=mode===1?.052:0
-   if(view.crop)view.crop=videoCrop(scene,films[scene],ratio,zoom,yaw,pitch,tracked,cam===3&&mode===1)
-   const [w,h]=outputSize(flat?4096:view.crop?Math.ceil(Math.max(view.crop.sw,view.crop.sh)):2560)
+   const [w,h]=outputSize(flat?4096:2560)
    const name='FOCAL-'+['X6','Luna','Ace','Pocket','Action'][cam]+'-'+scene+(flat?'-360':planet()?'-planet':'')+'-'+Date.now()+'.jpg'
    shutter.disabled=true;clickSound(true);tip.classList.remove('show')
    picture.querySelector('.flash').animate?.([{opacity:.86},{opacity:0}],{duration:225,easing:'ease-out'})
@@ -433,11 +416,11 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    composition=false
    standardShape=cam===3?(gear.screen>=.5?3:0):cam===4?2:phone()?3:0
    finder.showModal()
-   const start=initial||['deep','dog','ride','dog','ride'][cam]
-   loadScene(start==='dog'?'dog':start==='ride'&&!gimbal()?'ride':start==='planet'||start==='polar'?'polar':'deep')
+   const start=initial||['deep','deep','ride','deep','ride'][cam]
+   loadScene(start==='ride'&&!gimbal()?'ride':start==='planet'||start==='polar'?'polar':'deep')
  }
  function halt(){
-   serial++;pending?.abort();shotNo++;ready=false;doShot=false
+   serial++;shotNo++;ready=false;doShot=false
    cancelAnimationFrame(request);request=0;points.clear();clearTimeout(tipTimer)
    showPhoto(false);freePhoto();onClose()
  }
@@ -460,24 +443,39 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    if(scene===b.dataset.id&&ready)return
    clickSound();doShot=false;loadScene(b.dataset.id)
  })
- toss.onpointerdown=e=>e.stopPropagation()
- toss.ondblclick=e=>e.stopPropagation()
- toss.onclick=()=>{
-   if(!active()||scene!=='dog')return
-   const f=films.dog
-   clickSound()
-   tip.classList.remove('show')
-   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-     toss.querySelector('svg').animate?.([{transform:'translate(-2px,2px)'},{transform:'translate(3px,-3px)'},{transform:'none'}],{duration:330,easing:'ease-out'})
-   }
-   // Start just before the release. Preserve the selected lens, exposure,
-   // and aspect, then let the same clip continue looping on its own.
-   f.currentTime=19/30
-   f.frameTime=19/30
-   stamp=0;moveUntil=performance.now()+330
-   if(f.paused)syncVideo()
-   again()
+ function rideStats(){
+   const km=(coast.d/1000).toFixed(2)+' km'
+   if($('km').textContent!==km)$('km').textContent=km
+   if($('where').textContent!==coast.location)$('where').textContent=coast.location
+   const reading=String(Math.round(coast.speed))
+   if(pace.firstChild.textContent!==reading)pace.firstChild.textContent=reading
  }
+ function rideUpdate(){
+   dirt=true
+   rideLane.forEach((btn,i)=>pressed(btn,i===coast.lane))
+   perspective.lastChild.textContent=coast.follow?'第一视角':'跟车视角'
+   const stop=$('pauseRide')
+   stop.title=coast.paused?'继续骑行':'暂停骑行'
+   stop.setAttribute('aria-label',stop.title)
+   stop.querySelector('path').setAttribute('d',coast.paused?'M6 4l13 8-13 8Z':'M8 5v14m8-14v14')
+   tip.classList.remove('show');rideStats();again()
+ }
+ function changeLane(n){
+   if(!active()||!flat())return
+   coast.lane=limit(n,0,2)
+   coast.paused=false
+   rideUpdate()
+ }
+ function changePace(n){
+   if(!active()||!flat())return
+   coast.pace=limit(n,0,2);coast.paused=false
+   rideUpdate()
+ }
+ for(const name of ['pointerdown','dblclick','pointerup'])cycle.addEventListener(name,e=>e.stopPropagation())
+ rideLane.forEach((b,i)=>b.onclick=()=>changeLane(i))
+ perspective.onclick=()=>{coast.follow=!coast.follow;rideUpdate()}
+ pace.onclick=()=>changePace((coast.pace+1)%3)
+ $('pauseRide').onclick=()=>{coast.paused=!coast.paused;stamp=0;rideUpdate()}
  $('retry').onclick=()=>loadScene(scene)
  $('gridSwitch').onclick=()=>pressed($('gridSwitch'),!picture.classList.toggle('plain'))
  $('resetView').onclick=reset
@@ -486,7 +484,6 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    if(cam===0){if(intro){heading=yaw;elevation=pitch}spinMode(!spin)}
    else {
      setTracking(!tracked)
-     if(tracked&&flat()){heading=0;if(!(cam===3&&mode===1))elevation=0}
    }
    tip.classList.remove('show')
  }
@@ -511,14 +508,10 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  }
  function pan(dx,dy){
    if(flat()){
-     if(!lastView?.crop)return
-     const {sw,sh}=lastView.crop,f=films[scene],W=f.videoWidth,H=f.videoHeight
-     const origin=videoCrop(scene,f,ratio,zoom,0,0,false,false)
-     const x=lastView.crop.sx-origin.sx,y=origin.sy-lastView.crop.sy
-     if(tracked){heading=yaw=x/W;elevation=pitch=y/H}
      manual()
-     heading=limit(heading-dx*sw/aspectW/W,-origin.sx/W,(W-sw-origin.sx)/W)
-     if(!(cam===3&&mode===1))elevation=limit(elevation+dy*sh/aspectH/H,(origin.sy+sh-H)/H,origin.sy/H)
+     const edge=(1-1/zoom)*.5
+     heading=limit(heading-dx/aspectW/zoom,-edge,edge)
+     elevation=limit(elevation+dy/aspectH/zoom,-edge,edge)
      return
    }
    manual()
@@ -569,15 +562,28 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    if(!active()||e.button!==0||points.size>=2)return
    if(intro)manual()
    picture.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])
+   if(flat())tap=points.size===1?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
    if(points.size===2)gap=distance()
  })
  picture.addEventListener('pointermove',e=>{
    const p=points.get(e.pointerId);if(!p)return
+   if(tap){
+     if(Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<7)return
+     tap=null
+   }
    points.set(e.pointerId,[e.clientX,e.clientY])
    if(points.size===1)pan(e.clientX-p[0],e.clientY-p[1])
    else{const d=distance();if(gap>2)magnify(d/gap);gap=d}
  })
- for(const event of ['pointerup','pointercancel','lostpointercapture'])picture.addEventListener(event,e=>{points.delete(e.pointerId)})
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])picture.addEventListener(event,e=>{
+   points.delete(e.pointerId)
+   if(tap?.id!==e.pointerId)return
+   if(event==='pointerup'&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<7){
+     const rect=picture.getBoundingClientRect()
+     changeLane(Math.floor((e.clientX-rect.left)*3/rect.width))
+   }
+   tap=null
+ })
  picture.addEventListener('wheel',e=>{
    e.preventDefault()
    if(!active())return
@@ -589,6 +595,11 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  finder.addEventListener('keydown',e=>{
    if(!active()||e.altKey||e.metaKey||e.ctrlKey||e.target===dial&&/^(Arrow|Home|End|Page)/.test(e.key))return
    syncVideo()
+   if(flat()){
+     const step={ArrowLeft:-1,ArrowRight:1,a:-1,d:1,A:-1,D:1}[e.key]
+     if(step){e.preventDefault();if(!e.repeat)changeLane(coast.lane+step);return}
+     if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();changePace(coast.pace+(e.key==='ArrowUp'?1:-1));return}
+   }
    const keys={ArrowLeft:[33,0],ArrowRight:[-33,0],ArrowUp:[0,28],ArrowDown:[0,-28]}
    if(keys[e.key])pan(...keys[e.key])
    else if(e.key==='+'||e.key==='=')magnify(1.11)

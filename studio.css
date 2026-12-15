@@ -323,11 +323,44 @@
  #correction svg{display:none}
 }
 
-#toss{position:absolute;left:clamp(10px,2.1%,22px);top:clamp(10px,3%,22px);display:flex;align-items:center;gap:7px;z-index:2;min-height:37px;padding:7px 14px 7px 11px;border-radius:24px;white-space:nowrap;letter-spacing:.035em;background:#07101dc7;color:#fff;border:1px solid #ffffff47;box-shadow:0 2px 10px #050f2019;backdrop-filter:blur(9px);font-size:13px;font-weight:500;touch-action:manipulation}
-#toss:hover,#toss:focus-visible{background:#091421ef;border-color:#ffffffa4}
-#toss:active{background:#1c334a}
-#toss svg{color:var(--accent);width:19px;height:19px;stroke-width:1.65}
-@media(max-width:600px),(max-height:535px){
- #toss{padding:5px 10px 5px 8px;gap:5px;min-height:32px;font-size:11px}
- #toss svg{width:17px;height:17px}
+/* The viewfinder owns the controls. The photographer gets a clean JPEG. */
+#cycle{position:absolute;inset:0;pointer-events:none;color:#fff;--d:clamp(12px,1.7vw,21px);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+#cycle :is(.routeTag,#perspective,.rideBar){position:absolute;display:flex;align-items:center;pointer-events:auto;min-height:37px;border:1px solid #ffffff47;background:#101621ab;border-radius:25px;box-shadow:0 2px 12px #080e1f19;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#cycle button{display:flex;align-items:center;justify-content:center;min-height:35px;cursor:pointer;touch-action:manipulation;transition:background .22s,color .22s;border-radius:22px}
+#cycle button:hover,#cycle button:focus-visible{background:#081525ce;color:var(--accent)}
+#cycle svg{height:17px;width:17px;stroke-width:1.8}
+#cycle .routeTag{left:var(--d);top:var(--d);padding-right:13px;gap:7px;white-space:nowrap}
+#pauseRide{width:33px;margin-right:-6px;color:var(--accent)}
+#pauseRide svg{stroke-width:2.9}
+#km{font-size:.91em;opacity:.88;color:#f2f6fc}
+#cycle #perspective{right:var(--d);top:var(--d);gap:7px;padding:0 14px 0 11px;letter-spacing:.01em}
+#cycle .rideBar{left:var(--d);bottom:var(--d);padding:2px}
+#lanes{display:flex;align-items:center;padding-left:6px;position:relative}
+#lanes:before{content:'';position:absolute;height:14px;width:1px;left:0;background:#fff4}
+#lanes button{width:38px}
+#lanes button[aria-pressed=true]{color:var(--accent);background:#fbe47924}
+#lanes button svg{width:18px;height:18px;stroke-width:2.35}
+#pace{font-size:.88em;gap:4px;padding:0 12px 0 10px;color:#e4edf9}
+#pace b{font-size:1.31em;color:#fff;font-weight:600}
+#cycle:not([hidden])+#finderTip{bottom:auto;top:13%;padding:6px 13px;font-size:12px}
+#cycle.mini{--d:9px;font-size:11px}
+#cycle.mini :is(.routeTag,#perspective,.rideBar){min-height:32px}
+#cycle.mini button{min-height:30px}
+#cycle.mini .routeTag{padding-right:9px;gap:5px}
+#cycle.mini #perspective{gap:4px;padding-inline:9px}
+#cycle.mini #lanes button{width:33px}
+#cycle.mini .rideBar{left:50%;transform:translateX(-50%);bottom:8px}
+#cycle.mini:not([hidden])+#finderTip{font-size:11px;top:clamp(46px,14%,70px);padding:5px 10px}
+#cycle.tight #where{display:none}
+#cycle.tight #perspective{padding-inline:7px}
+#cycle.tight #lanes button{width:28px}
+#cycle.tight #pace{padding-inline:6px}
+
+#picture.rideDock{overflow:visible}
+#picture.rideDock #photo,#picture.rideDock .flash{border-radius:8px}
+#picture.rideDock #cycle .rideBar{top:calc(100% + 9px);bottom:auto;background:#152331;border-color:#ffffff2b}
+#picture:not(.rideDock) #cycle.mini .rideBar{top:47px;bottom:auto;left:var(--d);transform:none}
+#picture:not(.rideDock) #cycle.mini:not([hidden])+#finderTip{top:50%;transform:translate(-50%,-50%)}
+@media(max-height:535px) and (orientation:landscape){
+ #picture:not(.rideDock) #cycle.mini .rideBar{top:auto;bottom:8px}
 }

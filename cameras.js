@@ -1,6 +1,6 @@
-import {addGear} from './gear.js?v=6'
-import {Geometry} from './engine.js?v=6'
-import {opticalGlass,display,pocketImage,label,engraving,symbol,paint} from './finish.js?v=6'
+import {addGear} from './gear.js?v=7'
+import {Geometry} from './engine.js?v=7'
+import {opticalGlass,display,pocketImage,label,engraving,symbol,paint} from './finish.js?v=7'
 
 export const pose=[
   {extent:100,focal:337,angle:[-29,7,-15],image:'drift',scene:'deep',thumb:[-24,6,-8]},

@@ -1,5 +1,5 @@
 // Per-camera controls. Every accessory has its own reversible travel or joint.
-import {normAt,ratioAt,times,stops} from './lens.js?v=6'
+import {normAt,ratioAt,times,stops} from './lens.js?v=7'
 const pieces={
  front:['屏幕侧镜片','镜片','旋出','装回','已锁定','已取下'],
  back:['背侧镜片','镜片','旋出','装回','已锁定','已取下'],

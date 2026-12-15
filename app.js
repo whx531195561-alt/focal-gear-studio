@@ -1,11 +1,11 @@
-import {normAt} from './lens.js?v=6'
-import {createHardware} from './hardware.js?v=6'
-import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=6'
-import {updateGear} from './gear.js?v=6'
-import {lineup} from './catalog.js?v=6'
-import {pose,makeModel} from './cameras.js?v=6'
-import {Studio,rotation,project} from './engine.js?v=6'
-import {setupModes} from './modes.js?v=6'
+import {normAt} from './lens.js?v=7'
+import {createHardware} from './hardware.js?v=7'
+import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=7'
+import {updateGear} from './gear.js?v=7'
+import {lineup} from './catalog.js?v=7'
+import {pose,makeModel} from './cameras.js?v=7'
+import {Studio,rotation,project} from './engine.js?v=7'
+import {setupModes} from './modes.js?v=7'
 
 const $=id=>document.getElementById(id)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -406,7 +406,7 @@ function showCamera(which,first=false){
  viewer.ariaLabel=p.brand+' '+p.name+'，方向键旋转，加减键缩放，按 0 复位'
  usingPoster=true;model=null;needsRestore=false;$('spin').disabled=false
  viewer.classList.remove('live');rig.classList.toggle('horizontal',which===2||which===4)
- poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp?v=6'
+ poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp?v=7'
  if(working){
    selected=remembers[which]||kits[which][0]
    buildPanel()
@@ -437,7 +437,7 @@ function showCamera(which,first=false){
 $('lineup').replaceChildren(...lineup.map((p,i)=>{
  const b=document.createElement('button');b.className='cam'
  b.ariaLabel=p.brand+' '+p.name
- b.innerHTML='<img src="media/cam-'+i+'.webp?v=6" alt=""><div><small>'+p.brand+'</small><strong>'+(i>=3?'<span class="prefix">Osmo </span>'+p.name.slice(5):p.name)+'</strong></div>'
+ b.innerHTML='<img src="media/cam-'+i+'.webp?v=7" alt=""><div><small>'+p.brand+'</small><strong>'+(i>=3?'<span class="prefix">Osmo </span>'+p.name.slice(5):p.name)+'</strong></div>'
  b.onclick=()=>showCamera(i)
  return b
 }))
@@ -618,4 +618,4 @@ const openFinder=setupModes({getIndex:()=>current,getGear:()=>settings,onPhoto:p
 // Shared entry links stay optional. The default landing page is the X6 showroom.
 const entry=params.get('view')
 if(entry==='kit')showBench()
-else if(['deep','polar','planet','panorama','live','chase','ride','dog'].includes(entry))openFinder(false,entry==='chase'?'dog':entry)
+else if(['deep','polar','planet','panorama','live','ride'].includes(entry))openFinder(false,entry)
