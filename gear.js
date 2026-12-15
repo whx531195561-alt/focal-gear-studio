@@ -1,6 +1,6 @@
-import {ratioAt,times} from './lens.js?v=5'
-import {rotation} from './engine.js?v=5'
-import {display,paint,pocketImage} from './finish.js?v=5'
+import {ratioAt,times} from './lens.js?v=6'
+import {rotation} from './engine.js?v=6'
+import {display,paint,pocketImage} from './finish.js?v=6'
 
 function upsideDown(image){
  const {data,width,height}=image

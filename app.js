@@ -1,11 +1,11 @@
-import {normAt} from './lens.js?v=5'
-import {createHardware} from './hardware.js?v=5'
-import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=5'
-import {updateGear} from './gear.js?v=5'
-import {lineup} from './catalog.js?v=5'
-import {pose,makeModel} from './cameras.js?v=5'
-import {Studio,rotation,project} from './engine.js?v=5'
-import {setupModes} from './modes.js?v=5'
+import {normAt} from './lens.js?v=6'
+import {createHardware} from './hardware.js?v=6'
+import {kits,opened,makeDefault,readout,actionName,nextValue,pieceFor,setPart,benchView} from './kit.js?v=6'
+import {updateGear} from './gear.js?v=6'
+import {lineup} from './catalog.js?v=6'
+import {pose,makeModel} from './cameras.js?v=6'
+import {Studio,rotation,project} from './engine.js?v=6'
+import {setupModes} from './modes.js?v=6'
 
 const $=id=>document.getElementById(id)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -406,7 +406,7 @@ function showCamera(which,first=false){
  viewer.ariaLabel=p.brand+' '+p.name+'，方向键旋转，加减键缩放，按 0 复位'
  usingPoster=true;model=null;needsRestore=false;$('spin').disabled=false
  viewer.classList.remove('live');rig.classList.toggle('horizontal',which===2||which===4)
- poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp?v=5'
+ poster.style.removeProperty('transform');poster.alt=p.maker+' '+p.name+' '+p.category;poster.src='media/still-'+which+'.webp?v=6'
  if(working){
    selected=remembers[which]||kits[which][0]
    buildPanel()
@@ -437,7 +437,7 @@ function showCamera(which,first=false){
 $('lineup').replaceChildren(...lineup.map((p,i)=>{
  const b=document.createElement('button');b.className='cam'
  b.ariaLabel=p.brand+' '+p.name
- b.innerHTML='<img src="media/cam-'+i+'.webp?v=5" alt=""><div><small>'+p.brand+'</small><strong>'+(i>=3?'<span class="prefix">Osmo </span>'+p.name.slice(5):p.name)+'</strong></div>'
+ b.innerHTML='<img src="media/cam-'+i+'.webp?v=6" alt=""><div><small>'+p.brand+'</small><strong>'+(i>=3?'<span class="prefix">Osmo </span>'+p.name.slice(5):p.name)+'</strong></div>'
  b.onclick=()=>showCamera(i)
  return b
 }))

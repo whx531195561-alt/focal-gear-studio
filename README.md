@@ -1,6 +1,6 @@
 # FOCAL · 影像器材 3D 展厅
 
-[进入展厅](https://whx531195561-alt.github.io/focal-gear-studio/) · [配件工坊](https://whx531195561-alt.github.io/focal-gear-studio/?view=kit) · [深海水母](https://whx531195561-alt.github.io/focal-gear-studio/?view=deep) · [极光之夜](https://whx531195561-alt.github.io/focal-gear-studio/?view=polar) · [小行星](https://whx531195561-alt.github.io/focal-gear-studio/?view=planet) · [公路骑行](https://whx531195561-alt.github.io/focal-gear-studio/?camera=ace&view=ride) · [金毛奔跑](https://whx531195561-alt.github.io/focal-gear-studio/?camera=luna&view=dog) · [Pocket 转屏](https://whx531195561-alt.github.io/focal-gear-studio/?camera=pocket&view=kit)
+[进入展厅](https://whx531195561-alt.github.io/focal-gear-studio/) · [配件工坊](https://whx531195561-alt.github.io/focal-gear-studio/?view=kit) · [深海水母](https://whx531195561-alt.github.io/focal-gear-studio/?view=deep) · [极光之夜](https://whx531195561-alt.github.io/focal-gear-studio/?view=polar) · [小行星](https://whx531195561-alt.github.io/focal-gear-studio/?view=planet) · [落日骑行](https://whx531195561-alt.github.io/focal-gear-studio/?camera=ace&view=ride) · [金毛寻回](https://whx531195561-alt.github.io/focal-gear-studio/?camera=luna&view=dog) · [Pocket 转屏](https://whx531195561-alt.github.io/focal-gear-studio/?camera=pocket&view=kit)
 
 先从影石 Insta360 X6 开始。点一下屏幕侧的鱼眼镜片，看看镜片怎样旋出。拖动滑杆可以让它停在半途，再绕到背面看看另一枚镜片。
 
@@ -20,11 +20,11 @@
 
 ## 动态取景
 
-五款相机都可选择「深海水母」「极光之夜」和「金毛奔跑」。X6、Ace Pro 2 与 Action 6 另有「公路骑行」。所有场景自动循环播放，拖动可重新构图。通过双指、滚轮、加减键或变焦刻度调倍率，双击复位。右上角可换画幅或打开辅助线。
+五款相机都可选择「深海水母」「极光之夜」和「金毛寻回」。X6、Ace Pro 2 与 Action 6 另有「落日骑行」。所有场景自动循环播放，拖动可重新构图。金毛玩抛接游戏时，点画面左上角的「再抛一次」就能回到玩具抛出前，变焦和画幅保持不变。通过双指、滚轮、加减键或变焦刻度调倍率，双击复位。右上角可换画幅或打开辅助线。
 
 | 机型 | 可以尝试的构图 |
 |---|---|
-| 影石 X6 | 从金色水母转向身后，或打开自动环游。用小行星把极光围成一圈，用全景展开选取画面中心。金毛和骑行是单镜头实拍片段，支持裁切构图。 |
+| 影石 X6 | 从金色水母转向身后，或打开自动环游。用小行星把极光围成一圈，用全景展开选取画面中心。金毛和骑行按单镜头画面展示，支持裁切构图。 |
 | 影石 Luna Ultra | 试试从 1× 平滑推到 3×，让跟拍的金毛占据画面中心。刻度可连续调到 15×，也能点按常用倍率。1× 和 3× 分别对应 20 mm、60 mm 原生镜头。2×、6× 对应传感器裁切，其他倍率使用数码变焦。 |
 | 影石 Ace Pro 2 | 试着在 1.5× 切换超广角和自然广角。拍照取景保持原有构图，选自然广角后点「预览校正」或拍照，查看成片边缘差别。变焦操作参照固件 v2.0.3 及以后的支持模式，演示范围为 1× 至 2×。 |
 | 大疆 Osmo Pocket 4 | 拖动云台，锁定俯仰或在 1× 至 2× 之间连续改变拍照构图。点击画幅在横竖屏间切换，机身屏幕也会跟随。 |
@@ -49,7 +49,9 @@
 
 ## 素材署名
 
-「金毛奔跑」使用 Kübra Şahin 的 [Golden Retriever Running in Green Meadow](https://www.pexels.com/video/golden-retriever-running-in-green-meadow-30016866/)。「公路骑行」使用 8 K 的 [Person Riding Bicycle](https://www.pexels.com/video/person-riding-bicycle-4529532/)。两段视频均来自 Pexels，依照 [Pexels License](https://www.pexels.com/license/) 选段、调色、重新编码，用于互动取景练习。素材作者与所展示产品无代言关系。
+「金毛寻回」使用 RDNE Stock project 的 [A Woman Training Her Dog](https://www.pexels.com/video/a-woman-training-her-dog-7515868/)，依照 [Pexels License](https://www.pexels.com/license/) 选段、调色、重新编码。金毛跑到画幅边缘时，使用相邻视频帧补足左侧的背景与鼻尖。实拍原片在金毛衔物跑回的途中结束。素材作者与所展示产品无代言关系。
+
+「落日骑行」是以东亚成年骑手为视角的海岸公路动画。远景及车手前景使用 AI 生成素材，公路、标线、护栏、路灯按三维透视和前进距离渲染。镜头高度固定，海平线保持水平。车表显示模拟速度 28.8 km/h，8 秒行进 64 米，1920 × 1080、60 帧/秒循环播放。该场景为虚构地点。
 
 水母、海底光束、极光与湖面为本项目制作的动画场景。金色和蓝色水母按三维曲面、体积发光及连续运动生成，主体动画为 30 帧/秒，每 120 帧循环。位置与视角在浏览器实时计算。极光、流星和波纹也随时间变化。可使用 `sh render/bake.sh` 在临时目录重新生成场景素材，需要 g++、OpenMP、FFmpeg、ImageMagick 和安装了 NumPy、Pillow、SciPy 的 Python 环境。静态部署无需执行此步骤。
 

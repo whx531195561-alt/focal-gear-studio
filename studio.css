@@ -322,3 +322,12 @@
  #correction{font-size:12px;flex-direction:row;min-height:30px}
  #correction svg{display:none}
 }
+
+#toss{position:absolute;left:clamp(10px,2.1%,22px);top:clamp(10px,3%,22px);display:flex;align-items:center;gap:7px;z-index:2;min-height:37px;padding:7px 14px 7px 11px;border-radius:24px;white-space:nowrap;letter-spacing:.035em;background:#07101dc7;color:#fff;border:1px solid #ffffff47;box-shadow:0 2px 10px #050f2019;backdrop-filter:blur(9px);font-size:13px;font-weight:500;touch-action:manipulation}
+#toss:hover,#toss:focus-visible{background:#091421ef;border-color:#ffffffa4}
+#toss:active{background:#1c334a}
+#toss svg{color:var(--accent);width:19px;height:19px;stroke-width:1.65}
+@media(max-width:600px),(max-height:535px){
+ #toss{padding:5px 10px 5px 8px;gap:5px;min-height:32px;font-size:11px}
+ #toss svg{width:17px;height:17px}
+}

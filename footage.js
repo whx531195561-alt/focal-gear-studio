@@ -1,38 +1,64 @@
-// Center of the running retriever in the graded source, sampled at 4 Hz.
-// Use the media clock so the subject follows the same path after a loop,
-// after switching tabs, and on devices that present fewer frames.
-const x=[.19,.22,.30,.34,.38,.40,.45,.52,.58,.64,.69,.728,.743,.78,.795,.788,.804,.808,.813,.808]
-const y=[.458,.469,.469,.473,.482,.49,.498,.505,.51,.514,.514,.516,.517,.517,.512,.51,.5,.502,.507,.506]
-// Eye line in a 260px proxy, measured every sixth of a second. Blend
-// from whole-body framing toward the face only when zooming in.
-const headX=[69,78,86,96,106,116,128,136,146,157,170,181,191,201,207,213,220,224,228,231,233,232,231,230,229,230,229]
-const headY=[25,27,26,26,30,31,33,36,37,37,39,42,43,42,40,42,42,40,40,39,36,35,34,33,32,32,32]
-function eye(samples,t){
- const p=Math.min(samples.length-1.001,Math.max(0,t*6-.5)),i=Math.floor(p)
- return samples[i]+(samples[i+1]-samples[i])*(p-i)
-}
-function track(samples,t){
- const p=Math.min(samples.length-1.001,Math.max(0,t*4+.5)),i=Math.floor(p)
- return samples[i]+(samples[i+1]-samples[i])*(p-i)
-}
+// Four coordinates per keyframe: centre of mass and head, measured on a
+// 280 × 158 proxy every four frames of the 30 fps cut. Match the actual
+// decoded frame on a seek or loop, even if the device skipped frames.
+const path=[
+ // Wait and turn toward the throw
+ [114,101,125,74],[114,101,125,74],[114,101,125,74],[114,101,125,74],
+ [114,101,125,74],[114,101,125,74],[114,101,125,74],[112,101,122,75],
+ [111,101,119,76],[109,101,114,77],[105,102,110,78],[100,104,101,79],
+ [97,105,98,80],[97,104,97,78],[98,101,82,76],[95,100,71,69],
+ // Sprint past the camera
+ [95,97,62,57],[96,91,65,51],[101,89,62,50],[109,90,69,51],
+ [118,89,75,51],[120,88,62,49],[118,93,49,51],[113,97,42,58],
+ [110,97,37,51],[105,91,41,47],[102,89,46,46],[105,89,58,59],
+ [113,90,73,63],[117,86,88,61],[127,86,107,62],[135,86,127,69],
+ // Turn, collect, and come back
+ [144,85,148,65],[149,85,153,66],[149,80,155,65],[139,77,156,65],
+ [128,77,157,63],[128,79,156,72],[121,80,142,85],[111,80,125,89],
+ [105,80,121,88],[101,80,117,86],[99,79,114,87],[100,80,113,88],
+ [106,82,118,90],[106,85,121,91],[110,86,126,86],[110,85,137,84],
+ [115,85,144,83],[122,85,151,82],[124,85,155,81],[126,84,157,78],
+ [127,83,157,74],[130,83,158,74],[130,84,160,79],[132,86,161,79],
+ [128,86,163,84],[131,86,163,81],[126,89,160,79],[127,87,159,82],
+ [126,88,157,78],[125,88,155,69],[120,88,149,65],[119,84,147,59],
+ [118,86,147,58],[127,85,150,58],[136,87,166,69],[134,92,181,73],
+ [139,86,181,63],[142,81,172,48],[141,83,168,48],[133,83,166,58],
+ [127,83,165,63]
+]
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+function sample(frame,k){
+ const t=clamp(frame/4,0,path.length-1),i=Math.floor(t),s=t-i
+ const a=path[Math.max(0,i-1)][k],b=path[i][k]
+ const c=path[Math.min(i+1,path.length-1)][k],d=path[Math.min(i+2,path.length-1)][k]
+ return b+.5*s*((c-a)+s*((2*a-5*b+4*c-d)+s*(3*(b-c)+d-a)))
+}
 export function videoCrop(id,f,ratio,zoom,pan,tilt,follow,lock){
  const W=f.videoWidth,H=f.videoHeight
  const w=Math.min(W,H*ratio)/zoom,h=w/ratio
  let cx=.5,cy=.5
  if(id==='dog'){
-   const t=f.currentTime
-   const dogX=track(x,t),dogY=track(y,t)
+   const t=Math.round(30*(f.frameTime??f.currentTime))
+   const bodyX=sample(t,0)/280,bodyY=sample(t,1)/158
+   const headX=sample(t,2)/280,headY=sample(t,3)/158
+   // At wide angles leave room for the paws and the toy. As the user
+   // zooms, gradually place the head at the optical centre.
+   const close=clamp((.54-w/W)/.36,0,1)
+   const face=clamp((zoom-1)/2.5,0,1)
    if(follow){
-     const close=clamp((zoom-1.85)/3.6,0,1)
-     const faceX=eye(headX,t)/260,faceY=(506+eye(headY,t)*320/78)/H
-     cx=(dogX+Math.min(.053,w/W*.073))*(1-close)+(faceX+.055*w/W)*close
-     if(!lock)cy=(dogY-.018/zoom)*(1-close)+(faceY+.07*h/H)*close
+     const lead=.23+.77*close
+     cx=bodyX+(headX-bodyX)*lead
+     if(!lock)cy=bodyY+(headY-bodyY)*(.19+.81*face)
+     if(t>106&&t<150)cx+=Math.sin((t-106)*Math.PI/44)*.074*(1-close)
    }else{
-     // Allow the dog to run across the frame. Only pan when the cut
-     // would otherwise take it out of the safe area on a narrow screen.
-     cx=clamp(.5,dogX-.29*w/W,dogX+.29*w/W)
+     // Wider compositions have a dead zone in which the dog can run.
+     // Protect the head from the crop on tall and square screens.
+     const limit=Math.min(.37*w/W,.5*w/W-Math.min(.22*w/W,.084))
+     cx=clamp(.5,headX-limit,headX+limit)
    }
+ }else if(id==='ride'){
+   // Keep the sunset just left of centre in the narrowest framing.
+   cx=.5-.06*clamp((.55-w/W)/.31,0,1)
+   cy=.5-.055*clamp(zoom-1,0,1)
  }
  return {sx:clamp((cx+pan)*W-w*.5,0,W-w),sy:clamp((cy-tilt)*H-h*.5,0,H-h),sw:w,sh:h}
 }
