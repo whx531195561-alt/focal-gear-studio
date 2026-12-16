@@ -5,7 +5,7 @@ import {updateGear} from './gear.js?v=7'
 import {lineup} from './catalog.js?v=7'
 import {pose,makeModel} from './cameras.js?v=7'
 import {Studio,rotation,project} from './engine.js?v=7'
-import {setupModes} from './modes.js?v=7'
+import {setupModes} from './modes.js?v=8'
 
 const $=id=>document.getElementById(id)
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'

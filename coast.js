@@ -1,6 +1,7 @@
+import {traffic,passingLane,strolling,Passers,laneX,gears} from './promenade.js?v=8'
 // A continuous ribbon in world metres. The lens, kerbs, moving feet and shadows
 // share the same tangent and the same clock. Only the distant bay is at infinity.
-export const coastAssets=['bay','palms','park','visitors','bars','peloton','walk']
+export const coastAssets=['bay','palms','park','bars','peloton']
 const {sin,cos,PI,abs,min,max,round,floor}=Math,TAU=2*PI
 const clamp=(a,l,h)=>min(h,max(l,a))
 function random(i,j=0){
@@ -76,8 +77,6 @@ class Pavement{
 }
 const palms=[[3,0,448,879,228],[451,0,466,879,545],[921,48,422,831,1037],[1355,0,416,879,1499]]
 const shrubs=[[5,493,692,221],[698,438,697,279],[1400,463,768,253]]
-const people=[[21,54,379,620],[562,89,280,590],[1008,68,155,610],[1341,104,351,574],[1879,65,193,613]]
-const speeds=[16,23,30]
 const landmarks=['香炉湾','城市阳台','椰林绿道','海天公园','野狸岛畔','滨海花园']
 function atmosphere(source){
  // Allow the soft blue ambient light to temper the warm sunset highlights.
@@ -105,21 +104,31 @@ export class Coast{
    this.sky=atmosphere(images.bay)
    this.signs=landmarks.map(placeSign)
    this.road=new Pavement(core)
+   this.people=new Passers(core);this.riders=traffic(0,0)
+   this.steering=1;this.reserved=null
    this.d=0;this.clock=0;this.cadence=0
-   this.speed=speeds[1];this.pace=1;this.paused=false;this.follow=false
+   this.speed=gears[1];this.pace=1;this.paused=false;this.follow=false
    this.lane=1;this.lateral=0;this.sideSpeed=0;this.bikeX=0;this.bars=0
  }
  get location(){return landmarks[floor(this.d/326)%landmarks.length]}
+ get overtaking(){return this.lane!==this.steering}
+ plan(){
+   this.steering=passingLane(this.lane,this.bikeX,this.speed,this.riders,this.reserved)
+   this.reserved=this.overtaking?this.riders.find(r=>r.gap>=-5.6)?.id:null
+ }
  step(dt){
    if(this.paused)return
    const t=min(.1,max(0,dt))
-   this.speed+=(speeds[this.pace]-this.speed)*(1-Math.exp(-t*2.65))
+   this.speed+=(gears[this.pace]-this.speed)*(1-Math.exp(-t*2.65))
    this.clock+=t
    const run=this.speed*t/3.6
    this.d+=run
-   this.cadence=(this.cadence+run/5.34)%1
+   // A taller gear above cruising speed keeps the pedals at a natural cadence.
+   this.cadence=(this.cadence+run/(5.34+max(0,this.speed-24)*.101))%1
+   this.riders=traffic(this.d,this.clock)
+   this.plan()
    // Exact solution of a damped spring. A second tap preserves lateral velocity.
-   const goal=(this.lane-1)*1.58,omega=5.85/Math.sqrt(max(1,abs(goal-this.bikeX)/1.48))
+   const goal=laneX(this.steering),omega=(this.overtaking?4.9:5.85)/Math.sqrt(max(1,abs(goal-this.bikeX)/1.48))
    const delta=this.bikeX-goal,c=this.sideSpeed+omega*delta,fade=Math.exp(-t*omega)
    this.bikeX=goal+(delta+c*t)*fade
    this.sideSpeed=(this.sideSpeed-c*t*omega)*fade
@@ -151,8 +160,9 @@ export class Coast{
    k.fillStyle=glare;k.fillRect(0,Y,W,H-Y)
    const glow=k.createRadialGradient(sun,Y,0,sun,Y,448)
    glow.addColorStop(0,'#ffb97a5d');glow.addColorStop(1,'#ffaf7100')
-   k.fillStyle=glow;k.fillRect(0,Y,W,H-Y)
-   this.land(k,W,H,Y,F,eye,d,xAt,sun)
+   k.fillStyle=glow;k.fillRect(sun-448,Y,896,448)
+   this.people.begin(d,this.clock,still)
+   this.land(k,W,H,Y,F,eye,d,xAt,sun,center,scale)
    // A cooler cast follows shaded stretches. The ground gets low, warm
    // grazing light towards the bay without affecting the rider's skin tones.
    k.globalAlpha=.055+.045*sin(this.d/83)
@@ -161,9 +171,15 @@ export class Coast{
      const z=back,p=F/z,x=xAt(z)+this.bikeX*p,y=Y+eye*p
      this.cyclist(k,x,y,p,this.cadence,this.bars*.036)
    }else this.cockpit(k,W,H,narrow)
-   const rim=k.createRadialGradient(W/2,H*.41,H*.22,W/2,H*.5,Math.hypot(W/2,H*.54))
-   rim.addColorStop(0,'#10233600');rim.addColorStop(.69,'#0d1a2b09');rim.addColorStop(1,'#07122c32')
-   k.fillStyle=rim;k.fillRect(0,0,W,H)
+   if(this.rim?.width!==Math.round(W*.5)){
+     this.rim=surface(round(W*.5),H*.5)
+     const shade=this.rim.getContext('2d')
+     shade.scale(.5,.5)
+     const rim=shade.createRadialGradient(W/2,H*.41,H*.22,W/2,H*.5,Math.hypot(W/2,H*.54))
+     rim.addColorStop(0,'#10233600');rim.addColorStop(.69,'#0d1a2b09');rim.addColorStop(1,'#07122c32')
+     shade.fillStyle=rim;shade.fillRect(0,0,W,H)
+   }
+   k.drawImage(this.rim,0,0,W,H)
    if(v.density>0){k.fillStyle='rgba(0,7,14,'+v.density+')';k.fillRect(0,0,W,H)}
    k.restore()
  }
@@ -196,7 +212,7 @@ export class Coast{
    }
    return sun
  }
- land(k,W,H,Y,F,eye,d,xAt,sun){
+ land(k,W,H,Y,F,eye,d,xAt,sun,center,pixelRatio){
    const items=[],add=(z,x,type,h,kind=0,flip=1)=>{
      if(z<.55||z>175)return
      const p=F/z,a=xAt(z)+x*p,b=Y+eye*p
@@ -224,31 +240,22 @@ export class Coast{
      if(n%3===0)add(z+3.04,-6.13,'post',.59)
      if(n%5===2||(n%5===4&&grove>-.5)||(n%5===0&&grove>1.06))add(z+5.1,-6.06,'palm',6.26+r(8)*2.34,n%5===2?3:n%5===4?1:0,1)
      if(n%5===3)add(z+7.7,-5.74,'bench',.85)
-     if(n%2===1&&r(18)>.2||n===1)add(z+1.7+r(14)*4,-5.41-r(29)*.31,'people',1.62+.17*r(33),n===1?0:floor(5*r(33)))
+
      if(n%5===0)add(z+3,3.62,'shrub',.64+r(26)*.24,2)
    }
    for(let n=floor(d/100);n<=floor(d/100)+2;n++){
      const at=n*100+31
      add(at-d,3.13,'sign',2.61,floor(at/326)%landmarks.length)
    }
-   // Walkers are placed in their own world coordinates, never recycled in the foreground.
-   for(let j=0;j<3;j++){
-     const speed=[1.36,2.85,2.61][j],period=[52,87,47][j]
-     const z0=[13.7,48.1,19][j]+speed*time-d
-     for(let i=floor(-z0/period);i<floor(-z0/period)+5;i++){
-       const z=z0+i*period+(i?random(i,6)*13:0)
-       if(j===2){
-         add(z,6.13,'walk',1.76,1)
-       }else add(z,j===0?-4.56:-3.67,'walk',(j===0?1.64:1.77)+.09*random(i,4),j,i%2?-1:1)
-     }
+   strolling(d,time,add)
+   for(const rider of this.riders){
+     const z=rider.gap+this.d-d
+     if(z>.56&&z<135)add(z,rider.x,'shared',1.78,{...rider,type:1})
    }
-   // A pace rider keeps a variable gap and is never culled while in view.
-   const ahead=41+12*sin(this.d/46)+6*sin(this.d/24+.26)
-   add(ahead+(this.d-d),-1.58,'bike',1.69,ahead)
    items.sort((a,b)=>b.z-a.z)
    for(const o of items){
      const {z,x,a,b,p,type,h}=o
-     if(z>78||type==='park'||type==='bike')continue
+     if(z>78||type==='park')continue
      const dark=type==='shrub'?.51:.34
      k.globalAlpha=dark*clamp((84-z)/32,0,1)
      if(type==='palm'||type==='lamp'||type==='sign'||type==='post'){
@@ -287,14 +294,51 @@ export class Coast{
          }
        }
      }else{
-       const width=type==='people'?.42:type==='walk'?.27:type==='bench'?1.07:1.5
-       k.save();k.translate(a,b);k.transform(1,.015,1,1,0,0)
-       ellipse(k,0,0,width*p,p*.076,'#14172c')
-       if(type==='walk'||type==='people'){
-         const span=type==='people'&&[0,3].includes(o.kind)?.43:.24
-         k.transform(1,0,2.23,1,0,0)
-         ellipse(k,.001*p,.175*p,span*p*.77,.205*p,'#14172c')
-         ellipse(k,-.014*p,.391*p,span*p*.51,.081*p,'#14172c')
+       if(type==='walker'||type==='shared'){
+         const r=o.kind,cycle=type==='shared'
+         // Project the wheels, body and leg shadows onto the same plane as the tyres.
+         const point=(rx,ry,height=0)=>{
+           const t=max(.58,z+ry-height*1.13)
+           return [xAt(t)+(x+rx+.77*height)*F/t,Y+eye*F/t]
+         }
+         k.save()
+         // Fill a union of capsules once, without dark spots at the joints.
+         k.beginPath()
+         const strip=(a,b,w)=>{
+           const angle=Math.atan2(b[1]-a[1],b[0]-a[0]),rad=w*p*.5
+           k.moveTo(a[0]+sin(angle)*rad,a[1]-cos(angle)*rad)
+           k.arc(b[0],b[1],rad,angle-PI/2,angle+PI/2)
+           k.arc(a[0],a[1],rad,angle+PI/2,angle+PI*1.5)
+           k.closePath()
+         }
+         if(cycle){
+           for(const off of [-.423,.627]){
+             const tyre=[]
+             for(let j=0;j<=24;j++){
+               const angle=j*TAU/24
+               tyre.push(point(0,off+.319*sin(angle),.319*(1+cos(angle))))
+             }
+             for(let j=1;j<tyre.length;j++)strip(tyre[j-1],tyre[j],.035)
+             strip(point(0,off),point(0,off,.32),.031)
+           }
+           strip(point(0,-.42,.32),point(0,.46,.65),.071)
+         }
+         const hip=point(0,cycle?-.15:0,.91*r.scale)
+         const shoulders=point(0,cycle?.04:.026,1.37*r.scale)
+         strip(hip,shoulders,.269)
+         strip(shoulders,point(0,.05,1.61*r.scale),.179)
+         for(const h of [-1,1]){
+           const step=cycle?.165*sin(r.phase):r.type===2?.066:.285*cos(r.phase)
+           const foot=point(.09*h,h*step,cycle?.285+h*.16*cos(r.phase):0)
+           strip(foot,hip,.091)
+           const hand=point(.17*h,cycle?.32:.089*h*cos(r.phase),cycle?1.08:r.type===2?1.58:.85)
+           strip(hand,shoulders,.076)
+         }
+         k.fillStyle='#1e192c';k.fill()
+       }else{
+         const width=type==='bench'?1.07:1.5
+         k.save();k.translate(a,b);k.transform(1,.015,1,1,0,0)
+         ellipse(k,0,0,width*p,p*.076,'#14172c')
        }
        k.restore()
      }
@@ -313,8 +357,10 @@ export class Coast{
    for(const o of items){
      const {z,a,b,p,type,h,kind,flip}=o,l=h*p
      k.globalAlpha=clamp((175-z)/48,0,1)*(1-clamp((z-14)/185,0,.57))
-     if(type==='bike'){
-       this.cyclist(k,a,b,p,((this.d+kind)/5.53)%1,0)
+     if(type==='shared'||type==='walker'){
+       k.globalAlpha*=clamp(((type==='shared'?135:115)-z)/21,0,1)
+       const bearing=Math.atan(slope(d+z)-slope(d))
+       this.people.paint(k,o,W,H,F,Y,eye,center,bearing,pixelRatio)
      }else if(type==='park'){
        k.save();k.translate(a,b);k.scale(flip,1)
        k.drawImage(pics.park,0,0,2172,398,flip===1?0:-5.46*l,-l,5.46*l,l);k.restore()
@@ -322,15 +368,9 @@ export class Coast{
        const [sx,sy,sw,sh,base]=palms[kind]
        k.save();k.translate(a,b);k.scale(flip,1)
        k.drawImage(pics.palms,sx,sy,sw,sh,(sx-base)*l/sh,-l,l*sw/sh,l);k.restore()
-     }else if(type==='shrub'||type==='people'){
-       const [sx,sy,sw,sh]=(type==='people'?people:shrubs)[kind]
-       const u=l*sw/sh
-       k.drawImage(type==='people'?pics.visitors:pics.park,sx,sy,sw,sh,a-u*.5,b-l,u,l)
-     }else if(type==='walk'){
-       const i=floor((time*(kind?1.385:.978)+kind*.41)%1*32)+kind*32
-       const q=l/(kind?256:249)
-       k.save();k.translate(a,b);k.scale(flip,1)
-       k.drawImage(pics.walk,i%8*128,(i>>3)*292,128,292,-64*q,-273*q,128*q,292*q);k.restore()
+     }else if(type==='shrub'){
+       const [sx,sy,sw,sh]=shrubs[kind],u=l*sw/sh
+       k.drawImage(pics.park,sx,sy,sw,sh,a-u*.5,b-l,u,l)
      }else{
        k.save();k.translate(a,b);k.scale(p,p)
        const metal=gradient(k,-.071,0,.071,0,'#a98267','#534942','#292931','#22232a','#49474c')

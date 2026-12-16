@@ -1,5 +1,6 @@
+import {gears} from './promenade.js?v=8'
 import {maximum,quantize,normAt,ratioAt,times,stops,zoomName} from './lens.js?v=7'
-import {Coast,coastAssets} from './coast.js?v=7'
+import {Coast,coastAssets} from './coast.js?v=8'
 import {correctEdges} from './footage.js?v=7'
 import {World,lensFocal,leader} from './world.js?v=7'
 import {lineup} from './catalog.js?v=7'
@@ -52,7 +53,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  let coast,coastLoad,tap,dirt=true
  function getCoast(){
    if(!coastLoad){
-     const core=bytes('lib/coast.wasm?v=7').then(b=>WebAssembly.instantiate(b))
+     const core=bytes('lib/coast.wasm?v=8').then(b=>WebAssembly.instantiate(b))
      coastLoad=Promise.all([core,...coastAssets.map(photo)]).then(([module,...images])=>
        new Coast(Object.fromEntries(coastAssets.map((n,i)=>[n,images[i]])),module.instance.exports)
      ).catch(err=>{coastLoad=null;throw err})
@@ -233,7 +234,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  }
  function explain(){
    if(flat()){
-     hint(aspectW<490?'点左、中、右换道，点时速调速':'点画面左、中、右换道  ·  ↑ ↓ 调速')
+     hint(aspectW<490?'点时速调速 · 遇慢车自动超车':'点左、中、右换道  ·  ↑ ↓ 调速  ·  自动超车')
      return
    }
    if(cam===2&&mode===1){hint('拍照取景不变 · 成片校正边缘');return}
@@ -247,7 +248,7 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
    hint(text)
  }
  function reset(){
-   if(flat()&&coast){coast.lane=1;rideUpdate()}
+   if(flat()&&coast){coast.lane=1;coast.plan();rideUpdate()}
    effect=false
    if(!pano())setZoom(1)
    spinMode(false);setTracking(false);center();updateDial()
@@ -446,13 +447,20 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  function rideStats(){
    const km=(coast.d/1000).toFixed(2)+' km'
    if($('km').textContent!==km)$('km').textContent=km
-   if($('where').textContent!==coast.location)$('where').textContent=coast.location
+   const place=coast.overtaking?'自动超车':coast.location
+   if($('where').textContent!==place){
+     $('where').textContent=place
+     $('where').style.color=coast.overtaking?'var(--accent)':''
+   }
+   if(cycle.dataset.travel!==String(coast.steering)){
+     cycle.dataset.travel=String(coast.steering)
+     rideLane.forEach((btn,i)=>pressed(btn,i===coast.steering))
+   }
    const reading=String(Math.round(coast.speed))
    if(pace.firstChild.textContent!==reading)pace.firstChild.textContent=reading
  }
  function rideUpdate(){
    dirt=true
-   rideLane.forEach((btn,i)=>pressed(btn,i===coast.lane))
    perspective.lastChild.textContent=coast.follow?'第一视角':'跟车视角'
    const stop=$('pauseRide')
    stop.title=coast.paused?'继续骑行':'暂停骑行'
@@ -462,19 +470,19 @@ export function setupModes({getIndex,getGear,photo,clickSound,icon,onClose,onPho
  }
  function changeLane(n){
    if(!active()||!flat())return
-   coast.lane=limit(n,0,2)
+   coast.lane=limit(n,0,2);coast.plan()
    coast.paused=false
    rideUpdate()
  }
  function changePace(n){
    if(!active()||!flat())return
-   coast.pace=limit(n,0,2);coast.paused=false
+   coast.pace=limit(n,0,gears.length-1);coast.paused=false
    rideUpdate()
  }
  for(const name of ['pointerdown','dblclick','pointerup'])cycle.addEventListener(name,e=>e.stopPropagation())
  rideLane.forEach((b,i)=>b.onclick=()=>changeLane(i))
  perspective.onclick=()=>{coast.follow=!coast.follow;rideUpdate()}
- pace.onclick=()=>changePace((coast.pace+1)%3)
+ pace.onclick=()=>changePace((coast.pace+1)%gears.length)
  $('pauseRide').onclick=()=>{coast.paused=!coast.paused;stamp=0;rideUpdate()}
  $('retry').onclick=()=>loadScene(scene)
  $('gridSwitch').onclick=()=>pressed($('gridSwitch'),!picture.classList.toggle('plain'))
